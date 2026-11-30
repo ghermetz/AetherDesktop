@@ -488,6 +488,7 @@ Window {
                                         Text {
                                             Layout.fillWidth: true
                                             text: notifCard.modelData.appName + (notifCard.modelData.summary.length > 0 ? (" — " + notifCard.modelData.summary) : "")
+                                            textFormat: Text.PlainText
                                             font.family: Theme.typography.familyUi
                                             font.pixelSize: Theme.typography.captionSize
                                             font.weight: Font.DemiBold
@@ -504,6 +505,7 @@ Window {
                                     Text {
                                         visible: (notifCard.modelData.body || "").length > 0
                                         text: notifCard.modelData.body || ""
+                                        textFormat: Text.PlainText
                                         font.family: Theme.typography.familyUi
                                         font.pixelSize: 11
                                         color: Theme.colors.textSecondary
@@ -599,6 +601,7 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     text: (wifiCard.modelData.active ? "✓ " : "") + wifiCard.modelData.ssid
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
                                     font.weight: wifiCard.modelData.active ? Font.DemiBold : Font.Normal
                                     color: wifiCard.modelData.active ? Theme.colors.accentPrimary : Theme.colors.textPrimary
@@ -669,6 +672,7 @@ Window {
                                             anchors.fill: parent
                                             verticalAlignment: Text.AlignVCenter
                                             text: (sinkCard.modelData.isDefault ? "● " : "○ ") + sinkCard.modelData.name
+                                            textFormat: Text.PlainText
                                             font.family: Theme.typography.familyUi; font.pixelSize: 11
                                             font.weight: sinkCard.modelData.isDefault ? Font.DemiBold : Font.Normal
                                             color: sinkCard.modelData.isDefault ? Theme.colors.accentPrimary : Theme.colors.textPrimary
@@ -724,6 +728,7 @@ Window {
                                             anchors.fill: parent
                                             verticalAlignment: Text.AlignVCenter
                                             text: (srcCard.modelData.isDefault ? "● " : "○ ") + srcCard.modelData.name
+                                            textFormat: Text.PlainText
                                             font.family: Theme.typography.familyUi; font.pixelSize: 11
                                             font.weight: srcCard.modelData.isDefault ? Font.DemiBold : Font.Normal
                                             color: srcCard.modelData.isDefault ? Theme.colors.accentPrimary : Theme.colors.textPrimary
@@ -843,6 +848,7 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     text: trayBackend.mediaAvailable ? ("🎵 " + trayBackend.mediaPlayer) : qsTr("🎵 Lecteur média")
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize; font.weight: Font.Bold
                                     color: Theme.colors.textSecondary; elide: Text.ElideRight
                                 }
@@ -855,6 +861,7 @@ Window {
                             Text {
                                 Layout.fillWidth: true
                                 text: trayBackend.mediaAvailable ? trayBackend.mediaTitle : qsTr("Aucune lecture en cours")
+                                textFormat: Text.PlainText
                                 font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
                                 color: Theme.colors.textPrimary; elide: Text.ElideRight
                             }
@@ -863,6 +870,7 @@ Window {
                                 visible: trayBackend.mediaAvailable && trayBackend.mediaArtist.length > 0
                                 Layout.fillWidth: true
                                 text: trayBackend.mediaArtist
+                                textFormat: Text.PlainText
                                 font.family: Theme.typography.familyUi; font.pixelSize: 11
                                 color: Theme.colors.textSecondary; elide: Text.ElideRight
                             }
@@ -963,6 +971,7 @@ Window {
                                     Text {
                                         Layout.fillWidth: true
                                         text: btCard.modelData.name
+                                        textFormat: Text.PlainText
                                         font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
                                         font.weight: btCard.modelData.connected ? Font.Bold : Font.Normal
                                         color: btCard.modelData.connected ? Theme.colors.accentPrimary : Theme.colors.textPrimary

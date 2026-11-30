@@ -933,6 +933,7 @@ Window {
                             Text {
                                 Layout.fillWidth: true
                                 text: wifiItem.modelData.ssid
+                                textFormat: Text.PlainText
                                 font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
                                 font.weight: wifiItem.modelData.active ? Font.Bold : Font.Normal
                                 color: wifiItem.modelData.active ? Theme.colors.accentPrimary : Theme.colors.textPrimary
@@ -1167,6 +1168,7 @@ Window {
                                 spacing: 1
                                 Text {
                                     text: btItem.modelData.name
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
                                     font.weight: btItem.modelData.connected ? Font.Bold : Font.Normal
                                     color: btItem.modelData.connected ? Theme.colors.accentPrimary : Theme.colors.textPrimary
@@ -1243,6 +1245,7 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     text: sSinkCard.modelData.name
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
                                     color: Theme.colors.textPrimary; elide: Text.ElideRight
                                 }
@@ -1295,6 +1298,7 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     text: sSrcCard.modelData.name
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
                                     color: Theme.colors.textPrimary; elide: Text.ElideRight
                                 }
@@ -1424,12 +1428,14 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     text: sNotifCard.modelData.appName + (sNotifCard.modelData.summary.length > 0 ? (" — " + sNotifCard.modelData.summary) : "")
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
                                     color: Theme.colors.textPrimary; elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: (sNotifCard.modelData.body || "") + " (" + (sNotifCard.modelData.time || "") + ")"
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
                                     color: Theme.colors.textSecondary; elide: Text.ElideRight
                                 }

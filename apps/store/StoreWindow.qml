@@ -459,11 +459,13 @@ Window {
                                         spacing: 1
                                         Text {
                                             text: srCard.modelData.name
+                                            textFormat: Text.PlainText
                                             font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
                                             color: Theme.colors.textPrimary; elide: Text.ElideRight
                                         }
                                         Text {
                                             text: srCard.modelData.description + " · " + srCard.modelData.source
+                                            textFormat: Text.PlainText
                                             font.family: Theme.typography.familyUi; font.pixelSize: 11
                                             color: Theme.colors.textSecondary; elide: Text.ElideRight
                                         }
@@ -760,11 +762,13 @@ Window {
                                 spacing: 1
                                 Text {
                                     text: instCard.modelData.name
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
                                     color: Theme.colors.textPrimary; elide: Text.ElideRight
                                 }
                                 Text {
                                     text: instCard.modelData.id + " · " + instCard.modelData.source
+                                    textFormat: Text.PlainText
                                     font.family: Theme.typography.familyMono; font.pixelSize: 10
                                     color: Theme.colors.textSecondary; elide: Text.ElideRight
                                 }
@@ -841,6 +845,7 @@ Window {
                             Text {
                                 Layout.fillWidth: true
                                 text: updCard.modelData.name + "  (" + updCard.modelData.source + ")"
+                                textFormat: Text.PlainText
                                 font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
                                 color: Theme.colors.textPrimary
                             }
@@ -915,6 +920,7 @@ Window {
                             Text {
                                 Layout.fillWidth: true
                                 text: repoCard.modelData.name
+                                textFormat: Text.PlainText
                                 font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
                                 color: Theme.colors.textPrimary; elide: Text.ElideRight
                             }
