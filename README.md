@@ -2,47 +2,56 @@
 
 **Aether Desktop** est un environnement de bureau Linux moderne, modulaire et accéléré GPU, conçu pour **Fedora Linux** (cible : Fedora 45, Wayland, KWin 6.8+, Qt 6.11, KDE Frameworks 6).
 
-Il réunit une esthétique **Glassmorphism** translucide et les meilleures idées d'ergonomie desktop — la barre des tâches intelligente et l'App Store façon **macOS**, le tiroir latéral à rail vertical façon **Deepin**, les widgets calendrier/média façon **Budgie Raven** et un centre de paramètres complet façon **GNOME** — tout en s'appuyant directement sur les API natives Linux (**Wayland LayerShell**, **D-Bus**, **PipeWire**, **NetworkManager**, **BlueZ**, **KScreen**).
+Il réunit une esthétique **Glassmorphism** translucide et le meilleur de chaque grand environnement de bureau — l'ergonomie du **Mac App Store** et du dock **macOS**, le tiroir de contrôle à rail vertical façon **Deepin**, les widgets calendrier/média façon **Budgie Raven**, la configuration multi-écrans et système complète façon **GNOME** — tout en s'appuyant directement sur les API natives Linux (**Wayland LayerShell**, **D-Bus**, **PipeWire**, **NetworkManager**, **BlueZ**, **KScreen**).
 
 `fedora` · `wayland` · `qt6` · `qml` · `kwin` · `desktop-environment` · `linux-desktop` · `kde-frameworks` · `glassmorphism`
 
 ---
 
-## Aperçu visuel
+## Ce qui différencie Aether Desktop
 
-### Curseurs translucides Aether (`Aether-Glass`, `Aether-Aurora`, `Aether-Minimal`, `Aether-Crystal`, `Aether-DarkGlass`)
-![Aperçu des curseurs Aether](docs/screenshots/cursors-preview.png)
+| Fonctionnalité | Aether Desktop | Bureaux traditionnels |
+| :--- | :--- | :--- |
+| **Barre des tâches / Dock hybride** | Bascule en 1 clic entre **barre complète** et **dock pilule flottant** (haut ou bas, hauteur & marges réglables en direct) | Fixe ou nécessite des extensions tierces |
+| **Aperçus multi-fenêtres en direct** | Capture Wayland asynchrone (`KWin.ScreenShot2`) centrée au-dessus de chaque icône sur **tous les écrans**, sans bloquer le clic | Souvent limité à l'écran principal ou sans miniature |
+| **Panneau latéral unifié (Deepin + Budgie)** | Rail d'icônes ouvrant directement **Wi-Fi**, **Bluetooth**, **Son PipeWire (entrées/sorties)**, **Calendrier**, **Média MPRIS** et **Notifications** | Réglages dispersés entre plusieurs applets |
+| **Épinglage universel** | Support natif des paquets **RPM / `.desktop`**, **Flatpak**, **Snap** et **Waydroid**, avec badges de notifications temps réel | Souvent incomplet pour les Flatpak |
+| **Curseurs Glassmorphism natifs** | **5 gammes complètes Xcursor** (`24/32/48 px` + curseurs animés) dont `Aether-Glass` à reflet de verre liquide | Thèmes tiers à installer manuellement |
+| **Session isolée sans risque** | S'installe uniquement dans `/usr/local/` en parallèle de KDE Plasma, avec **rechargement à chaud** sans fermer la session | Remplace ou modifie la configuration existante |
 
 ---
 
-## Composants de l'environnement
+## Galerie complète
 
-### 1. Shell Wayland (`shell/`)
-- **Barre des tâches & Dock (`aether-dock`)** :
-  - Deux modes configurables en direct : **Barre complète** ou **Dock pilule flottant**, positionnable en bas ou en haut de l'écran, avec hauteur, marges et arrondis personnalisables.
-  - **Épinglage universel** d'applications natives (`.desktop` / RPM), **Flatpak** (`flatpak run ...`), **Snap** ou AppImage, avec réorganisation, lancement de nouvelle instance par clic molette et badges de notifications (`com.canonical.Unity.LauncherEntry` + `org.freedesktop.Notifications`).
-  - **Aperçus miniatures en direct au survol** (`org.kde.KWin.ScreenShot2`) affichés au-dessus de chaque icône correspondante, avec support multi-écrans complet, sélection directe de la fenêtre et fermeture individuelle.
-  - **Zone système vectorielle HiDPI** : icônes symboliques dynamiques colorisées selon le thème pour le Réseau (Filaire / Wi-Fi / Hors ligne), Bluetooth, Volume PipeWire (contrôle à la molette + clic droit muet), Alimentation/Session, Cloche de notifications synchronisée et Horloge.
-- **Menu Démarrer (`aether-launcher`)** :
-  - Recherche instantanée dès la frappe, liste complète des applications installées (`DesktopAppModel`), tuiles favorites, épinglage/désépinglage par étoile ou menu contextuel clic droit, et fermeture automatique dès qu'on clique à l'extérieur.
-- **Panneau latéral rapide (`aether-control-panel`)** :
-  - Tiroir en verre dépoli inspiré de **Deepin Control Center** et **Budgie Raven** avec rail d'icônes vertical :
-    - **Navigation** rapide (`3×4`), **Calendrier mensuel & Lecteur média MPRIS** (`org.mpris.MediaPlayer2.*`), **Personnalisation**, **Réseau & Wi-Fi** (`nmcli`), **Bluetooth** (`bluetoothctl`), **Son — Sorties & Entrées** (`wpctl` / PipeWire avec volume et sélection par défaut par périphérique), et **Notifications & Session** (*Ne pas déranger*, historique, verrouillage/déconnexion).
-- **Dispositions multi-fenêtres (`aether-snap-layouts`)** :
-  - Grille interactive permettant d'organiser rapidement les fenêtres en 2, 3 ou 4 zones.
-- **Fond d'écran (`aether-wallpaper`)** :
-  - Arrière-plan Wayland (`LayerBackground`) avec thème Aurore dynamique ou image personnalisée.
+### 1. Bureau & Barre des tâches / Dock (`aether-dock`)
+Barre des tâches translucide avec icônes applicatives natives, indicateur de fenêtre active, zone système symbolique HiDPI (Réseau, Bluetooth, Volume PipeWire, Alimentation, Notifications, Horloge) et bascule instantanée vers le mode **Dock pilule flottant**.
 
-### 2. Applications système (`apps/`)
-- **Paramètres Aether (`aether-settings`)** :
-  - Fenêtre complète inspirée de **GNOME Paramètres** avec recherche dans la barre latérale et **12 sous-menus** : *Wi-Fi & Réseau*, *Bluetooth*, *Apparence & Verre*, *Barre & Dock*, *Son*, *Écrans & Fenêtres* (avec **zone de glisser-déposer 2D aimantée** et case à cocher *Écran principal* via `kscreen-doctor`), *Alimentation & Session*, *Notifications*, *Clavier & Raccourcis*, *Applications*, *Date, Heure & Région* et *À propos*.
-- **Logithèque (`aether-store`)** :
-  - Interface inspirée du **Mac App Store** avec bannière éditoriale, catégories (*Découvrir*, *Créer*, *Travailler*, *Jouer*, *Internet & Social*, *Installées*, *Mises à jour*, *Dépôts*), fiches détaillées, et détection unifiée des applications déjà installées (**RPM / `.desktop`**, **Flatpak**, **Snap**).
+![Bureau et barre des tâches Aether](docs/screenshots/desktop-taskbar.png)
 
-### 3. Design System, Bibliothèques & Thèmes (`libraries/`, `assets/`)
-- **`libraries/design-system`** : tokens visuels (`Theme`), modes Sombre / Clair / Contraste élevé, transparence réglable et persistance temps réel multi-processus (`AetherSettings` via `QSettings` + `QFileSystemWatcher`).
-- **`libraries/components`** : composants QML réutilisables (`AetherGlassSurface`, `AetherCard`, `AetherButton`, `AetherSwitch`, `AetherTextField`, `AetherDialog`) et backends C++20 (`AppLauncher`, `DesktopAppModel`, `SystemTrayBackend`, `GlassBlur`, `ThemeIconProvider`).
-- **`assets/cursors`** : générateur Python (`generate_aether_glass_cursors.py`) produisant **5 gammes complètes de curseurs Xcursor** (`24 px`, `32 px`, `48 px` + curseurs animés) dont `Aether-Glass` avec reflet de verre liquide.
+### 2. Menu Démarrer (`aether-launcher`)
+Recherche instantanée dès la frappe, filtrage **Toutes / Waydroid**, grille des favoris épinglés, accès rapides latéraux et épinglage par étoile ou clic droit.
+
+![Menu Démarrer Aether](docs/screenshots/launcher.png)
+
+### 3. Panneau latéral rapide (`aether-control-panel`)
+Inspiré de **Deepin** et **Budgie Raven** : rail vertical gauche pour accéder directement à *Navigation*, *Calendrier & Média MPRIS*, *Personnalisation*, *Réseau & Wi-Fi*, *Bluetooth*, *Son (Sorties & Entrées PipeWire)* et *Notifications & Session*.
+
+![Panneau latéral Aether - Son PipeWire](docs/screenshots/control-panel.png)
+
+### 4. Paramètres complets & Disposition 2D des écrans (`aether-settings`)
+Interface façon **GNOME Paramètres** à 12 sous-menus avec barre de recherche et **glisser-déposer 2D aimanté** pour placer vos écrans avec précision et choisir l'écran principal.
+
+![Paramètres Aether - Écrans 2D](docs/screenshots/settings-displays.png)
+
+### 5. Logithèque façon Mac App Store (`aether-store`)
+Bannière éditoriale, catégories (*Découvrir*, *Créer*, *Travailler*, *Jouer*, *Internet & Social*), fiches détaillées et détection unifiée **RPM + Flatpak + Snap**.
+
+![App Store Aether](docs/screenshots/store.png)
+
+### 6. Curseurs translucides (`Aether-Glass`, `Aether-Aurora`, `Aether-Minimal`, `Aether-Crystal`, `Aether-DarkGlass`)
+5 gammes complètes générées en `24 px`, `32 px` et `48 px` avec curseurs animés et reflet de verre liquide.
+
+![Aperçu des curseurs Aether](docs/screenshots/cursors-preview.png)
 
 ---
 
