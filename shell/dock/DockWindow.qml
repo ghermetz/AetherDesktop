@@ -269,7 +269,7 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale("fr_FR")
+            var fr = Qt.locale()
             dock.timeString = fr.toString(now, "HH:mm")
             dock.dateString = fr.toString(now, "dd/MM/yyyy")
         }

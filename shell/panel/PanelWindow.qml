@@ -19,7 +19,7 @@ Window {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            panel.currentTimeText = Qt.locale("fr_FR").toString(new Date(), "ddd d MMM  HH:mm")
+            panel.currentTimeText = Qt.locale().toString(new Date(), "ddd d MMM  HH:mm")
         }
     }
 

@@ -73,7 +73,7 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale("fr_FR")
+            var fr = Qt.locale()
             panel.timeText = fr.toString(now, "HH:mm")
             panel.dateText = fr.toString(now, "dddd d MMMM yyyy")
         }
@@ -780,7 +780,7 @@ Window {
                                 Text {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: Qt.locale("fr_FR").toString(new Date(panel.calYear, panel.calMonth, 1), "MMMM yyyy")
+                                    text: Qt.locale().toString(new Date(panel.calYear, panel.calMonth, 1), "MMMM yyyy")
                                     font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
                                     color: Theme.colors.textPrimary
                                 }

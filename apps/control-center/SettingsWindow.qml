@@ -74,7 +74,7 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale("fr_FR")
+            var fr = Qt.locale()
             settingsWin.timeNow = fr.toString(now, "HH:mm:ss")
             settingsWin.dateNow = fr.toString(now, "dddd d MMMM yyyy")
         }

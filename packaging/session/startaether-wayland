@@ -2,11 +2,12 @@
 # Aether Desktop — Wayland Session Entrypoint (kwin_wayland)
 set -euo pipefail
 
-export LANG="fr_FR.UTF-8"
-export LC_TIME="fr_FR.UTF-8"
-export XKB_DEFAULT_LAYOUT="fr"
-export XKB_DEFAULT_VARIANT="oss"
-export XKB_DEFAULT_MODEL="pc105"
+# French is only the fallback: a locale or keyboard layout chosen at the login screen is kept.
+export LANG="${LANG:-fr_FR.UTF-8}"
+export LC_TIME="${LC_TIME:-${LANG}}"
+export XKB_DEFAULT_LAYOUT="${XKB_DEFAULT_LAYOUT:-fr}"
+export XKB_DEFAULT_VARIANT="${XKB_DEFAULT_VARIANT:-oss}"
+export XKB_DEFAULT_MODEL="${XKB_DEFAULT_MODEL:-pc105}"
 
 export XDG_CURRENT_DESKTOP="Aether:KDE"
 export XDG_SESSION_DESKTOP="aether"
