@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Effects
 import QtQuick.Layouts
-import QtQuick.Window
 import Aether.DesignSystem
 import Aether.Components
 
