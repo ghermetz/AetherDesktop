@@ -2,6 +2,10 @@
 # Aether Desktop — Wayland Session Entrypoint (kwin_wayland)
 set -euo pipefail
 
+if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+
 # French is only the fallback: a locale or keyboard layout chosen at the login screen is kept.
 export LANG="${LANG:-fr_FR.UTF-8}"
 export LC_TIME="${LC_TIME:-${LANG}}"

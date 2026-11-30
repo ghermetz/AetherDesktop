@@ -69,21 +69,34 @@ Bannière éditoriale, catégories (*Découvrir*, *Créer*, *Travailler*, *Jouer
 
 ---
 
-## Compilation, Tests & Installation (Fedora)
+## Compilation, Tests & Installation autonome (Fedora)
 
-### 1. Vérifier les dépendances & compiler
+Aether Desktop peut être installé **directement sur une installation Fedora fraîche / minimale**, sans qu'aucun autre environnement de bureau (KDE Plasma, GNOME, etc.) ne soit installé au préalable.
+
+### 1. Installer les dépendances de compilation et d'exécution
+Le script ci-dessous installe tout le nécessaire (Qt6, KF6, KWin Wayland, Xwayland, portails XDG, NetworkManager, WirePlumber, BlueZ, thèmes Breeze et outils de build) :
 ```bash
+# Vérifier d'abord sans modifier le système :
 ./scripts/install-development-dependencies.sh --dry-run
+
+# Installer les paquets manquants (Fedora) :
+./scripts/install-development-dependencies.sh
+```
+
+### 2. Compiler et exécuter les tests
+```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-### 2. Installer la session Wayland sélectionnable (sans toucher à KDE Plasma)
-L'installation déploie uniquement dans `/usr/local/` et ajoute l'entrée *Aether Desktop (Wayland)* dans `/usr/share/wayland-sessions/aether.desktop` :
+### 3. Installer la session Wayland Aether
+L'installation déploie uniquement dans `/usr/local/` et ajoute l'entrée *Aether Desktop (Wayland)* dans `/usr/share/wayland-sessions/aether.desktop` (sans écraser un éventuel bureau existant) :
 ```bash
 sudo ./scripts/install-aether-session.sh
 ```
+> **Note (Fedora minimale sans gestionnaire de connexion) :** si vous démarrez en TTY sans SDDM/GDM, vous pouvez lancer la session directement après installation via `startaether-wayland`.
+
 Pour recharger à chaud le shell dans une session Aether active après modification :
 ```bash
 ./scripts/reload-aether-shell.sh

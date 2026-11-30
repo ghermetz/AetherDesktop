@@ -825,6 +825,67 @@ Window {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.spacing.xs
 
+                // Background / Minimized Apps Tray (StatusNotifierItem: Steam, ChatGPT, Vesktop, etc.)
+                Rectangle {
+                    visible: trayBackend.trayItems.length > 0
+                    implicitWidth: sniRow.implicitWidth + Theme.spacing.sm * 2
+                    implicitHeight: 34
+                    radius: Theme.radius.sm
+                    color: Qt.rgba(1, 1, 1, 0.07)
+                    border.width: 1
+                    border.color: Theme.colors.glassBorder
+
+                    RowLayout {
+                        id: sniRow
+                        anchors.centerIn: parent
+                        spacing: 4
+
+                        Repeater {
+                            model: trayBackend.trayItems
+                            delegate: Rectangle {
+                                id: sniItem
+                                required property var modelData
+                                implicitWidth: 26
+                                implicitHeight: 26
+                                radius: Theme.radius.xs
+                                color: sniMouse.containsMouse ? Theme.colors.bgHover : "transparent"
+
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: 18
+                                    height: 18
+                                    sourceSize: Qt.size(32, 32)
+                                    source: sniItem.modelData.iconSource
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                }
+
+                                MouseArea {
+                                    id: sniMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onClicked: function(mouse) {
+                                        var pt = sniItem.mapToGlobal(mouse.x, mouse.y)
+                                        if (mouse.button === Qt.RightButton || sniItem.modelData.itemIsMenu) {
+                                            trayBackend.contextMenuTrayItem(sniItem.modelData.service, sniItem.modelData.path, Math.round(pt.x), Math.round(pt.y))
+                                        } else {
+                                            trayBackend.activateTrayItem(sniItem.modelData.service, sniItem.modelData.path, Math.round(pt.x), Math.round(pt.y))
+                                        }
+                                    }
+                                }
+
+                                Controls.ToolTip {
+                                    visible: sniMouse.containsMouse
+                                    text: sniItem.modelData.title
+                                    delay: 200
+                                    popupType: Controls.Popup.Window
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Deepin-style System Icons Capsule (Real Network Icon + Volume Icon + Power)
                 Rectangle {
                     implicitWidth: sysIconsRow.implicitWidth + Theme.spacing.sm * 2

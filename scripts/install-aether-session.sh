@@ -23,6 +23,7 @@ fi
 echo "=== Installation d'Aether Desktop dans /usr/local ==="
 cmake --install "${BUILD_DIR}" --prefix /usr/local
 
+install -d /usr/local/bin /usr/share/wayland-sessions /usr/local/share/applications
 install -m 0755 "${PROJECT_ROOT}/packaging/session/startaether-wayland" /usr/local/bin/startaether-wayland
 install -m 0755 "${PROJECT_ROOT}/packaging/session/aether-session-init" /usr/local/bin/aether-session-init
 install -d /usr/local/lib/systemd/user

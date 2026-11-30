@@ -1,10 +1,44 @@
 #pragma once
 
+#include <QDBusMessage>
+#include <QDBusServiceWatcher>
 #include <QFileSystemWatcher>
 #include <QObject>
 #include <QQmlEngine>
 #include <QVariantList>
 #include <QVariantMap>
+
+class StatusNotifierWatcherObj : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.StatusNotifierWatcher")
+    Q_PROPERTY(QStringList RegisteredStatusNotifierItems READ registeredItems)
+    Q_PROPERTY(bool IsStatusNotifierHostRegistered READ isHostRegistered)
+    Q_PROPERTY(int ProtocolVersion READ protocolVersion)
+
+public:
+    explicit StatusNotifierWatcherObj(QObject *parent = nullptr);
+
+    QStringList registeredItems() const;
+    bool isHostRegistered() const { return true; }
+    int protocolVersion() const { return 0; }
+
+    void addOrRefreshItem(const QString &key);
+    void removeService(const QString &service);
+
+public Q_SLOTS:
+    Q_SCRIPTABLE void RegisterStatusNotifierItem(const QString &serviceOrPath, const QDBusMessage &msg);
+    Q_SCRIPTABLE void RegisterStatusNotifierHost(const QString &service);
+
+Q_SIGNALS:
+    void StatusNotifierItemRegistered(const QString &service);
+    void StatusNotifierItemUnregistered(const QString &service);
+    void itemsChanged();
+
+private:
+    QStringList m_items; // "busService|/ObjectPath"
+    QDBusServiceWatcher m_watcher;
+};
 
 /**
  * @brief Detects active network type (wired/wifi/offline), manages Wi-Fi, PipeWire audio, MPRIS media, and Freedesktop notifications.
@@ -36,6 +70,7 @@ class SystemTrayBackend : public QObject
     Q_PROPERTY(int notificationCount READ notificationCount NOTIFY notificationsChanged)
     Q_PROPERTY(bool doNotDisturb READ doNotDisturb WRITE setDoNotDisturb NOTIFY doNotDisturbChanged)
     Q_PROPERTY(int badgeRevision READ badgeRevision NOTIFY badgesChanged)
+    Q_PROPERTY(QVariantList trayItems READ trayItems NOTIFY trayItemsChanged)
 
     Q_PROPERTY(bool bluetoothAvailable READ bluetoothAvailable NOTIFY bluetoothChanged)
     Q_PROPERTY(bool bluetoothEnabled READ bluetoothEnabled NOTIFY bluetoothChanged)
@@ -67,6 +102,7 @@ public:
     bool doNotDisturb() const;
     void setDoNotDisturb(bool dnd);
     int badgeRevision() const;
+    QVariantList trayItems() const;
 
     bool bluetoothAvailable() const;
     bool bluetoothEnabled() const;
@@ -92,6 +128,9 @@ public:
     Q_INVOKABLE void clearNotifications();
     Q_INVOKABLE void dismissNotification(uint id);
     Q_INVOKABLE int badgeCountForApp(const QString &appId, const QString &label, const QStringList &cmds = {}) const;
+
+    Q_INVOKABLE void activateTrayItem(const QString &service, const QString &path, int x, int y);
+    Q_INVOKABLE void contextMenuTrayItem(const QString &service, const QString &path, int x, int y);
 
     Q_INVOKABLE void refreshBluetooth();
     Q_INVOKABLE void setBluetoothEnabled(bool enabled);
@@ -129,10 +168,12 @@ Q_SIGNALS:
     void doNotDisturbChanged();
     void bluetoothChanged();
     void badgesChanged();
+    void trayItemsChanged();
 
 private:
     void loadNotifications();
     void saveNotifications();
+    void refreshTrayItems();
 
     QString m_networkType = QStringLiteral("offline");
     QString m_networkIcon = QStringLiteral("network-offline");
@@ -164,4 +205,7 @@ private:
     bool m_bluetoothEnabled = false;
     bool m_bluetoothScanning = false;
     QVariantList m_bluetoothDevices;
+
+    StatusNotifierWatcherObj *m_sniWatcher = nullptr;
+    QVariantList m_trayItems;
 };

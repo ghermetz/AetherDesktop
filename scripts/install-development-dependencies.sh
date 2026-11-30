@@ -53,12 +53,18 @@ echo "=== Aether Desktop : Vérification des dépendances (Fedora ${VERSION_ID:-
 
 # 2. Listes explicites de paquets (vérifiés sur Fedora 45)
 REQUIRED_PACKAGES=(
+    # Outils de compilation
+    "cmake"
+    "ninja-build"
+    "gcc-c++"
     # Qt6 / QML
     "qt6-qtbase-devel"
     "qt6-qtdeclarative-devel"
     "qt6-qtshadertools-devel"
     "qt6-qtsvg-devel"
+    "qt6-qtwayland"
     "qt6-qtwayland-devel"
+    "qt6-qttools"
     # KDE Frameworks 6
     "extra-cmake-modules"
     "kf6-kirigami-devel"
@@ -69,18 +75,38 @@ REQUIRED_PACKAGES=(
     "kf6-kdbusaddons-devel"
     "kf6-kglobalaccel-devel"
     "kf6-kiconthemes-devel"
-    # Wayland & KWin
+    # Wayland, KWin & Portails (session autonome sans autre bureau)
     "wayland-devel"
     "wayland-protocols-devel"
     "wayland-utils"
+    "layer-shell-qt"
     "layer-shell-qt-devel"
+    "kwin"
     "kwin-devel"
     "kwayland-devel"
+    "xorg-x11-server-Xwayland"
+    "xdg-desktop-portal"
+    "xdg-desktop-portal-kde"
+    "polkit-kde"
     # Services système & IPC
+    "dbus-daemon"
+    "dbus-tools"
     "dbus-devel"
     "sdbus-cpp-devel"
     "pipewire-devel"
+    "wireplumber"
+    "NetworkManager"
     "NetworkManager-libnm-devel"
+    "bluez"
+    "libkscreen"
+    # Thèmes, icônes & utilitaires par défaut
+    "breeze-icon-theme"
+    "breeze-cursor-theme"
+    "konsole"
+    "pcmanfm-qt"
+    "kwrite"
+    "spectacle"
+    "flatpak"
     # Packaging & Tests
     "rpm-build"
     "rpmdevtools"

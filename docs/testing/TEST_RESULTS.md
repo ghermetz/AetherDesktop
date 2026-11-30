@@ -45,9 +45,30 @@
 | `Hidden=true` utilisateur ignoré | lecture du code | test unitaire avec deux fichiers `.desktop` de même identifiant |
 | Applications épinglées : premier jeton d'`Exec` seulement | lecture du code | test unitaire de l'analyseur `.desktop` |
 
-## 4. Résultats après correction
+## 4. Résultats après correction (tête de `audit/professionalization`)
 
-*(à compléter au fil des corrections ; chaque ligne indique le commit, le test ajouté et le résultat.)*
+**Build :** 0 avertissement. **`ctest` : 3/3 — 17 cas** (11 à la référence). `ninja all_qmllint` : 1 750 (les 16 de plus sont des types du projet non résolus par le linter, voir `REFACTORING_REPORT.md`). Linter amont QML : 519 (−4). Linter amont C++ : 39 (+3, tous dans les ajouts).
+
+| Test | Ajouté pour | Résultat |
+| :--- | :--- | :--- |
+| `TestShellControllers::testUtilityProcessPatternMatchesOnlyTheUtility` | motif `pkill` ancré (S2) | Réussi |
+| `TestShellControllers::testSettingsBoundValuesReadFromTheFile` | bornes à la lecture (S6) | Réussi |
+| `TestShellControllers::testStoreBackendValidatesRepositoryInput` | validation des dépôts (S3) | Réussi |
+| `TestShellControllers::testThemeIconProviderFlattensToTheRequestedColor` | icônes monochromes | Réussi |
+| `DesignSystemTests.test_text_stays_readable_on_accent_and_danger` | contrastes ≥ 4,5:1 dans les 3 thèmes | Réussi |
+| `DesignSystemTests.test_confirm_dialog_opens_and_runs_the_action_only_when_confirmed` | dialogue de confirmation (T03) | Réussi |
+
+**Tests hors `ctest` menés pour cette passe :**
+
+| Vérification | Résultat |
+| :--- | :--- |
+| Relocalisation : build dans un arbre temporaire, install sous `/tmp/aether-prefix-test`, arbre de build renommé, lancement des 8 binaires installés dans le compositeur isolé | **8/8 démarrent et rendent** (1re image 0,15–0,45 s, 0 erreur de chargement). Avant la correction : 0/8 |
+| Boucle de supervision isolée avec un faux dock qui meurt immédiatement | relances à 0,51 / 1,52 / 3,53 / 7,54 s (attendu : 0,5 / 1,5 / 3,5 / 7,5) |
+| 10 scénarios de lancement (thème sombre, clair, contraste élevé) sur l'arbre corrigé | 10/10 captures, **0 message d'exécution** (ni avertissement QML, ni `TypeError`) |
+| `bash -n` sur les 5 scripts ; `desktop-file-validate` sur les 6 fichiers `.desktop` | OK (1 indication facultative de catégorie sur la logithèque) |
+| Session live après chaque passe | 1 compositeur, 1 dock, `~/.config/aether/` non modifié |
+
+**Échecs rencontrés et corrigés pendant le développement** (aucun ne subsiste) : `Text.implicitWidth` en lecture seule dans le dialogue ; `QStringLiteral` sur un littéral de caractère ; `QImage::fill` sans surcharge de rectangle ; ressource d'icônes non résolue (`qrc:` → `:/`) ; double `#` dans l'URL du fournisseur d'icônes ; chemin d'installation `Aether.Dock` au lieu de `Aether/Dock`.
 
 ---
 

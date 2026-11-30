@@ -1,5 +1,7 @@
 #include "SystemTrayBackend.h"
 
+#include <QBuffer>
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
@@ -9,6 +11,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -467,6 +470,16 @@ void SystemTrayBackend::startNotificationServer()
                 QStringLiteral("Update"),
                 this,
                 SLOT(onUnityLauncherUpdate(QString,QVariantMap)));
+
+    if (!m_sniWatcher) {
+        m_sniWatcher = new StatusNotifierWatcherObj(this);
+        connect(m_sniWatcher, &StatusNotifierWatcherObj::itemsChanged, this, &SystemTrayBackend::refreshTrayItems);
+        bus.registerObject(QStringLiteral("/StatusNotifierWatcher"),
+                           m_sniWatcher,
+                           QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportAllProperties | QDBusConnection::ExportAllSignals);
+        bus.registerService(QStringLiteral("org.kde.StatusNotifierWatcher"));
+        refreshTrayItems();
+    }
 }
 
 void SystemTrayBackend::clearNotifications()
@@ -708,4 +721,202 @@ void SystemTrayBackend::toggleBluetoothDevice(const QString &mac, bool currently
     });
     proc->start(QStringLiteral("bluetoothctl"),
                 {currentlyConnected ? QStringLiteral("disconnect") : QStringLiteral("connect"), mac});
+}
+
+StatusNotifierWatcherObj::StatusNotifierWatcherObj(QObject *parent)
+    : QObject(parent)
+    , m_watcher(this)
+{
+    m_watcher.setConnection(QDBusConnection::sessionBus());
+    m_watcher.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+    connect(&m_watcher, &QDBusServiceWatcher::serviceUnregistered, this, &StatusNotifierWatcherObj::removeService);
+}
+
+QStringList StatusNotifierWatcherObj::registeredItems() const { return m_items; }
+
+void StatusNotifierWatcherObj::addOrRefreshItem(const QString &key)
+{
+    if (!m_items.contains(key)) {
+        m_items.append(key);
+        const QString svc = key.section(QLatin1Char('|'), 0, 0);
+        if (!svc.isEmpty()) {
+            m_watcher.addWatchedService(svc);
+        }
+        Q_EMIT StatusNotifierItemRegistered(key);
+    }
+    Q_EMIT itemsChanged();
+}
+
+void StatusNotifierWatcherObj::removeService(const QString &service)
+{
+    bool changed = false;
+    for (int i = m_items.size() - 1; i >= 0; --i) {
+        if (m_items.at(i).section(QLatin1Char('|'), 0, 0) == service) {
+            const QString removed = m_items.takeAt(i);
+            Q_EMIT StatusNotifierItemUnregistered(removed);
+            changed = true;
+        }
+    }
+    m_watcher.removeWatchedService(service);
+    if (changed) {
+        Q_EMIT itemsChanged();
+    }
+}
+
+void StatusNotifierWatcherObj::RegisterStatusNotifierItem(const QString &serviceOrPath, const QDBusMessage &msg)
+{
+    QString service;
+    QString path;
+    if (serviceOrPath.startsWith(QLatin1Char('/'))) {
+        service = msg.service();
+        path = serviceOrPath;
+    } else {
+        service = serviceOrPath;
+        path = QStringLiteral("/StatusNotifierItem");
+    }
+    if (service.isEmpty()) {
+        return;
+    }
+    addOrRefreshItem(service + QLatin1Char('|') + path);
+}
+
+void StatusNotifierWatcherObj::RegisterStatusNotifierHost(const QString &service)
+{
+    Q_UNUSED(service)
+}
+
+QVariantList SystemTrayBackend::trayItems() const { return m_trayItems; }
+
+static QString pixmapPropToDataUrl(const QVariant &prop)
+{
+    if (!prop.isValid()) return {};
+    const QDBusArgument arg = prop.value<QDBusArgument>();
+    if (arg.currentType() != QDBusArgument::ArrayType) return {};
+
+    int bestW = 0;
+    int bestH = 0;
+    QByteArray bestBytes;
+
+    arg.beginArray();
+    while (!arg.atEnd()) {
+        int w = 0, h = 0;
+        QByteArray raw;
+        arg.beginStructure();
+        arg >> w >> h >> raw;
+        arg.endStructure();
+        if (w > bestW && h > 0 && raw.size() >= w * h * 4) {
+            bestW = w;
+            bestH = h;
+            bestBytes = raw;
+        }
+    }
+    arg.endArray();
+
+    if (bestW <= 0 || bestH <= 0 || bestBytes.isEmpty()) return {};
+
+    // SNI IconPixmap is network-byte-order ARGB32 (big-endian: A, R, G, B) -> QImage::Format_RGBA8888 (R, G, B, A)
+    QByteArray rgba(bestW * bestH * 4, Qt::Uninitialized);
+    const uchar *src = reinterpret_cast<const uchar *>(bestBytes.constData());
+    uchar *dst = reinterpret_cast<uchar *>(rgba.data());
+    for (int i = 0; i < bestW * bestH; ++i) {
+        dst[i * 4 + 0] = src[i * 4 + 1];
+        dst[i * 4 + 1] = src[i * 4 + 2];
+        dst[i * 4 + 2] = src[i * 4 + 3];
+        dst[i * 4 + 3] = src[i * 4 + 0];
+    }
+
+    QImage img(reinterpret_cast<const uchar *>(rgba.constData()), bestW, bestH, QImage::Format_RGBA8888);
+    QByteArray pngBytes;
+    QBuffer buf(&pngBytes);
+    buf.open(QIODevice::WriteOnly);
+    img.save(&buf, "PNG");
+    return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(pngBytes.toBase64());
+}
+
+void SystemTrayBackend::refreshTrayItems()
+{
+    QVariantList result;
+    if (!m_sniWatcher) {
+        return;
+    }
+
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    const QStringList items = m_sniWatcher->registeredItems();
+    for (const QString &entry : items) {
+        const QString service = entry.section(QLatin1Char('|'), 0, 0);
+        const QString path = entry.section(QLatin1Char('|'), 1);
+        if (service.isEmpty() || path.isEmpty()) continue;
+
+        QDBusMessage call = QDBusMessage::createMethodCall(
+            service, path,
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("GetAll"));
+        call << QStringLiteral("org.kde.StatusNotifierItem");
+        const QDBusReply<QVariantMap> reply = bus.call(call, QDBus::Block, 300);
+        if (!reply.isValid()) continue;
+
+        const QVariantMap props = reply.value();
+        const QString status = props.value(QStringLiteral("Status")).toString();
+        if (status == QStringLiteral("Passive")) continue;
+
+        const QString id = props.value(QStringLiteral("Id")).toString();
+        const QString title = props.value(QStringLiteral("Title")).toString();
+        const QString iconName = props.value(QStringLiteral("IconName")).toString();
+        const QString iconThemePath = props.value(QStringLiteral("IconThemePath")).toString();
+        const bool itemIsMenu = props.value(QStringLiteral("ItemIsMenu")).toBool();
+
+        QString iconSource;
+        if (!iconName.isEmpty()) {
+            if (iconName.startsWith(QLatin1Char('/')) && QFileInfo::exists(iconName)) {
+                iconSource = QStringLiteral("file://") + iconName;
+            } else if (!iconThemePath.isEmpty()) {
+                const QString cand = QDir(iconThemePath).filePath(iconName + QStringLiteral(".png"));
+                if (QFileInfo::exists(cand)) {
+                    iconSource = QStringLiteral("file://") + cand;
+                }
+            }
+            if (iconSource.isEmpty()) {
+                iconSource = QStringLiteral("image://theme/") + iconName;
+            }
+        }
+        const QString pixmapUrl = pixmapPropToDataUrl(props.value(QStringLiteral("IconPixmap")));
+        if (!pixmapUrl.isEmpty() && (iconName.isEmpty() || iconSource.startsWith(QStringLiteral("image://theme/")))) {
+            // Prefer exact app-provided pixmap when available (Electron/Steam/ChatGPT)
+            iconSource = pixmapUrl;
+        }
+
+        result.append(QVariantMap{
+            {QStringLiteral("service"), service},
+            {QStringLiteral("path"), path},
+            {QStringLiteral("id"), id},
+            {QStringLiteral("title"), title.isEmpty() ? id : title},
+            {QStringLiteral("iconSource"), iconSource.isEmpty() ? QStringLiteral("image://theme/application-x-executable") : iconSource},
+            {QStringLiteral("itemIsMenu"), itemIsMenu}
+        });
+    }
+
+    m_trayItems = result;
+    Q_EMIT trayItemsChanged();
+}
+
+void SystemTrayBackend::activateTrayItem(const QString &service, const QString &path, int x, int y)
+{
+    if (service.isEmpty() || path.isEmpty()) return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        service, path,
+        QStringLiteral("org.kde.StatusNotifierItem"),
+        QStringLiteral("Activate"));
+    msg << x << y;
+    QDBusConnection::sessionBus().asyncCall(msg);
+}
+
+void SystemTrayBackend::contextMenuTrayItem(const QString &service, const QString &path, int x, int y)
+{
+    if (service.isEmpty() || path.isEmpty()) return;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        service, path,
+        QStringLiteral("org.kde.StatusNotifierItem"),
+        QStringLiteral("ContextMenu"));
+    msg << x << y;
+    QDBusConnection::sessionBus().asyncCall(msg);
 }

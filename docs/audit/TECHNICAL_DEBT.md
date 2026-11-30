@@ -8,6 +8,10 @@ Preuves détaillées et références ligne par ligne : `docs/aegis/work/2026-11-
 
 ---
 
+> **Statut après la passe de correction (même jour, 15 commits — détail dans `REFACTORING_REPORT.md`).**
+> **Corrigés :** T01, T03, T05, S1, S2, S3, S6, R11, F1, F2, F3, F4, X3 (imports), X10, X11 (partiel), U1, U5, U8, V9, V10.
+> **Non traités :** T02 (verrouillage d'écran — nécessite une décision sur la session réelle), T04, T06, T07, T08, T09, et les P1–P9, M1–M11, R1–R12 restants, la majorité des U/V et des F5–F9 (documentation : `ARCHITECTURE.md` racine a été réaligné).
+
 ## 1. Synthèse
 
 | Priorité | Nombre | Thèmes |

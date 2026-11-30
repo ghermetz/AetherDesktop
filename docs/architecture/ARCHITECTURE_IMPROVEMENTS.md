@@ -1,7 +1,7 @@
 # Améliorations d'architecture — plan et état
 
 **Date :** 2026-11-30 · Évaluation : `ARCHITECTURE_REVIEW.md`. Chaque amélioration est la **plus petite correction** qui lève une limite, sans réécriture.
-**État :** *proposé* (à faire) · *réalisé* (implémenté et vérifié pendant cette mission) · *décision* (appartient à l'utilisateur).
+**État :** *proposé* (à faire) · *réalisé* (implémenté et vérifié pendant cette mission) · *partiel* · *décision* (appartient à l'utilisateur).
 
 ---
 
@@ -21,9 +21,9 @@
 | # | Limite | Action | Effort | Risque | État |
 | :-: | :--- | :--- | :--- | :--- | :--- |
 | I7 | M2 | **`libraries/shell`** : `configureLayerSurface(QWindow*, LayerSurfaceConfig)` et `PerScreenWindows` ; les 6 `main.cpp` perdent ~120 lignes | Faible | Faible | *proposé* |
-| I8 | A4 (T01) | **Résolution des modules QML relative à l'exécutable** (`<binaire>/../lib64/qml`), le chemin de build n'étant utilisé que s'il existe ; installation des 9 modules | Faible | Faible | *proposé* |
-| I9 | A9 | Suivre le PID des utilitaires lancés (ou bascule D-Bus) au lieu de `pgrep -f`/`pkill -f` | Faible | Faible | *proposé* |
-| I10 | A7 | **Unités systemd utilisateur** pour le dock et le fond d'écran (`Restart=on-failure`, `RestartSec`) ; la boucle `bash` ne garde que le démarrage | Faible | Moyen (session) | *décision* |
+| I8 | A4 (T01) | **Résolution des modules QML relative à l'exécutable** (`<binaire>/../lib64/qml`), le chemin de build n'étant utilisé que s'il existe ; installation des 9 modules ; RPATH relatif | Faible | Faible | **réalisé** (test de relocalisation) |
+| I9 | A9 | Suivre le PID des utilitaires lancés (ou bascule D-Bus) au lieu de `pgrep -f`/`pkill -f` | Faible | Faible | *partiel* : motif ancré au chemin exact (test unitaire) ; suivi de PID à faire |
+| I10 | A7 | **Unités systemd utilisateur** pour le dock et le fond d'écran (`Restart=on-failure`, `RestartSec`) ; la boucle `bash` ne garde que le démarrage | Faible | Moyen (session) | *partiel* : la boucle applique désormais un délai croissant et journalise ; unités systemd = *décision* |
 | I11 | A1 | Extraire les notifications dans un binaire `aether-notifications` (comme prévu en M2) | Moyen | Moyen | *décision* |
 | I12 | A10 | Déplacer les applications épinglées par défaut hors du design system ; `Theme.qml` en liaisons à sens unique + fonctions de réglage | Faible | Faible | *proposé* |
 | I13 | A11 | Remplacer les 5 propriétés de contexte par un objet d'état initial typé | Faible | Faible | *proposé* |
@@ -32,8 +32,8 @@
 
 | # | Limite | Action | Effort | Risque | État |
 | :-: | :--- | :--- | :--- | :--- | :--- |
-| I14 | A5 | `QLoggingCategory("aether.<module>")` dans chaque module ; journalisation de tout échec ; `setDesktopFileName()` dans les 8 points d'entrée | Faible | Faible | *proposé* |
-| I15 | S6 | Validation à la lecture dans `AetherSettings` (bornes, `themeMode`), écriture atomique de `notifications.json` (`QSaveFile`) | Faible | Faible | *proposé* |
+| I14 | A5 | `QLoggingCategory("aether.<module>")` dans chaque module ; journalisation de tout échec ; `setDesktopFileName()` dans les 8 points d'entrée | Faible | Faible | *partiel* : `setDesktopFileName()` réalisé ; journalisation à faire |
+| I15 | S6 | Validation à la lecture dans `AetherSettings` (bornes, `themeMode`), écriture atomique de `notifications.json` (`QSaveFile`) | Faible | Faible | *partiel* : bornes à la lecture réalisées (test) ; `QSaveFile` à faire |
 | I16 | P3 | Persistance de `aetherrc` au relâchement des curseurs (et non à chaque valeur) | Faible | Faible | *proposé* |
 | I17 | M5 | Les sources testées construites en bibliothèque OBJECT partagée entre binaires et tests | Faible | Faible | *proposé* |
 
