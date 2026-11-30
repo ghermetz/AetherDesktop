@@ -30,6 +30,10 @@ Window {
         }
     }
 
+    AetherConfirmDialog {
+        id: confirmAction
+    }
+
     Timer {
         id: closeOnDeactivateTimer
         interval: 60
@@ -480,12 +484,20 @@ Window {
                         text: modelData.label
                         variant: modelData.danger ? AetherButton.Variant.Danger : AetherButton.Variant.Ghost
                         onClicked: {
-                            if (modelData.action === "logout") AppLauncher.logoutSession()
-                            else if (modelData.action === "lock") AppLauncher.lockSession()
-                            else if (modelData.action === "suspend") AppLauncher.suspendSystem()
-                            else if (modelData.action === "reboot") AppLauncher.rebootSystem()
-                            else if (modelData.action === "poweroff") AppLauncher.powerOffSystem()
-                            Qt.quit()
+                            if (modelData.action === "lock") {
+                                AppLauncher.lockSession()
+                                Qt.quit()
+                                return
+                            }
+                            // Every other entry ends the session or the machine: confirm it first.
+                            const actions = {
+                                logout: [qsTr("Se déconnecter ?"), qsTr("Toutes les applications ouvertes seront fermées."), function() { AppLauncher.logoutSession() }],
+                                suspend: [qsTr("Mettre en veille ?"), qsTr("L'ordinateur se réveillera à la prochaine action sur le clavier ou la souris."), function() { AppLauncher.suspendSystem() }],
+                                reboot: [qsTr("Redémarrer ?"), qsTr("Les applications ouvertes seront fermées."), function() { AppLauncher.rebootSystem() }],
+                                poweroff: [qsTr("Éteindre ?"), qsTr("Les applications ouvertes seront fermées."), function() { AppLauncher.powerOffSystem() }]
+                            }
+                            const action = actions[modelData.action]
+                            confirmAction.confirm(action[0], action[1], function() { action[2](); Qt.quit() })
                         }
                     }
                 }

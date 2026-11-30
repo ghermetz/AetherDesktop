@@ -67,6 +67,10 @@ Window {
         id: appModel
     }
 
+    AetherConfirmDialog {
+        id: confirmAction
+    }
+
     Timer {
         interval: 1000
         running: settingsWin.currentPage === 11
@@ -1350,9 +1354,21 @@ Window {
                             Layout.fillWidth: true
                             spacing: Theme.spacing.sm
                             AetherButton { text: qsTr("Verrouiller l'écran"); variant: AetherButton.Variant.Secondary; onClicked: AppLauncher.lockSession() }
-                            AetherButton { text: qsTr("Fermer la session"); variant: AetherButton.Variant.Secondary; onClicked: AppLauncher.logoutSession() }
-                            AetherButton { text: qsTr("Redémarrer"); variant: AetherButton.Variant.Secondary; onClicked: AppLauncher.launch(["systemctl"], ["reboot"]) }
-                            AetherButton { text: qsTr("Éteindre"); variant: AetherButton.Variant.Danger; onClicked: AppLauncher.launch(["systemctl"], ["poweroff"]) }
+                            AetherButton {
+                                text: qsTr("Fermer la session")
+                                variant: AetherButton.Variant.Secondary
+                                onClicked: confirmAction.confirm(qsTr("Fermer la session ?"), qsTr("Toutes les applications ouvertes seront fermées."), function() { AppLauncher.logoutSession() })
+                            }
+                            AetherButton {
+                                text: qsTr("Redémarrer")
+                                variant: AetherButton.Variant.Secondary
+                                onClicked: confirmAction.confirm(qsTr("Redémarrer ?"), qsTr("Les applications ouvertes seront fermées."), function() { AppLauncher.rebootSystem() })
+                            }
+                            AetherButton {
+                                text: qsTr("Éteindre")
+                                variant: AetherButton.Variant.Danger
+                                onClicked: confirmAction.confirm(qsTr("Éteindre ?"), qsTr("Les applications ouvertes seront fermées."), function() { AppLauncher.powerOffSystem() })
+                            }
                         }
                     }
                 }

@@ -25,6 +25,10 @@ Window {
         }
     }
 
+    AetherConfirmDialog {
+        id: confirmAction
+    }
+
     Timer {
         id: closeOnDeactivateTimer
         interval: 60
@@ -112,13 +116,13 @@ Window {
 
                     Repeater {
                         model: [
-                            { page: 0, icon: "⊞", tip: "Navigation" },
-                            { page: 5, icon: "📅", tip: "Calendrier & Média" },
-                            { page: 1, icon: "🎨", tip: "Personnalisation" },
-                            { page: 3, icon: "🌐", tip: "Réseau & Wi-Fi" },
-                            { page: 6, icon: "ᛒ", tip: "Bluetooth" },
-                            { page: 4, icon: "🔊", tip: "Son (Sorties & Entrées)" },
-                            { page: 2, icon: "🔔", tip: "Notifications & Session" }
+                            { page: 0, icon: "applications", tip: "Navigation" },
+                            { page: 5, icon: "calendar", tip: "Calendrier & Média" },
+                            { page: 1, icon: "appearance", tip: "Personnalisation" },
+                            { page: 3, icon: "network", tip: "Réseau & Wi-Fi" },
+                            { page: 6, icon: "bluetooth", tip: "Bluetooth" },
+                            { page: 4, icon: "audio", tip: "Son (Sorties & Entrées)" },
+                            { page: 2, icon: "notifications", tip: "Notifications & Session" }
                         ]
 
                         delegate: Rectangle {
@@ -132,10 +136,10 @@ Window {
                                 ? Theme.colors.accentPrimary
                                 : (railMouse.containsMouse ? Theme.colors.bgHover : "transparent")
 
-                            Text {
+                            AetherIcon {
                                 anchors.centerIn: parent
-                                text: railBtn.modelData.icon
-                                font.pixelSize: 15
+                                name: railBtn.modelData.icon
+                                size: 18
                                 color: panel.currentPage === railBtn.modelData.page ? Theme.colors.textOnAccent : Theme.colors.textPrimary
                             }
 
@@ -176,10 +180,10 @@ Window {
                         implicitHeight: 36
                         radius: Theme.radius.sm
                         color: fullSetMouse.containsMouse ? Theme.colors.bgHover : "transparent"
-                        Text {
+                        AetherIcon {
                             anchors.centerIn: parent
-                            text: "⚙"
-                            font.pixelSize: 16
+                            name: "settings"
+                            size: 18
                             color: Theme.colors.textPrimary
                         }
                         MouseArea {
@@ -272,7 +276,7 @@ Window {
                         }
                     }
                     font.family: Theme.typography.familyUi
-                    font.pixelSize: Theme.typography.captionSize
+                    font.pixelSize: Theme.typography.bodySize
                     font.weight: Font.DemiBold
                     color: Theme.colors.textSecondary
                 }
@@ -288,18 +292,18 @@ Window {
 
                     Repeater {
                         model: [
-                            { title: "Comptes", icon: "👤", page: -1, cmd: "aether-settings", args: ["--page=5"] },
-                            { title: "Écrans", icon: "🖥", page: -1, cmd: "aether-settings", args: ["--page=2"] },
-                            { title: "Logithèque", icon: "🛍", page: -1, cmd: "aether-store", args: [] },
-                            { title: "Apparence", icon: "🎨", page: 1, cmd: "", args: [] },
-                            { title: "Réseau", icon: "🌐", page: 3, cmd: "", args: [] },
-                            { title: "Bluetooth", icon: "ᛒ", page: 6, cmd: "", args: [] },
-                            { title: "Son", icon: "🔊", page: 4, cmd: "", args: [] },
-                            { title: "Barre & Dock", icon: "▬", page: -1, cmd: "aether-settings", args: ["--page=1"] },
-                            { title: "Capture", icon: "📷", page: -1, cmd: "spectacle", args: [] },
-                            { title: "Dispositions", icon: "⊞", page: -1, cmd: "aether-snap-layouts", args: [] },
-                            { title: "Clavier", icon: "⌨", page: -1, cmd: "aether-settings", args: ["--page=4"] },
-                            { title: "Terminal", icon: ">_", page: -1, cmd: "konsole", args: [] }
+                            { title: "Comptes", icon: "user", page: -1, cmd: "aether-settings", args: ["--page=5"] },
+                            { title: "Écrans", icon: "display", page: -1, cmd: "aether-settings", args: ["--page=2"] },
+                            { title: "Logithèque", icon: "store", page: -1, cmd: "aether-store", args: [] },
+                            { title: "Apparence", icon: "appearance", page: 1, cmd: "", args: [] },
+                            { title: "Réseau", icon: "network", page: 3, cmd: "", args: [] },
+                            { title: "Bluetooth", icon: "bluetooth", page: 6, cmd: "", args: [] },
+                            { title: "Son", icon: "audio", page: 4, cmd: "", args: [] },
+                            { title: "Barre & Dock", icon: "dock", page: -1, cmd: "aether-settings", args: ["--page=1"] },
+                            { title: "Capture", icon: "camera", page: -1, cmd: "spectacle", args: [] },
+                            { title: "Dispositions", icon: "layout", page: -1, cmd: "aether-snap-layouts", args: [] },
+                            { title: "Clavier", icon: "keyboard", page: -1, cmd: "aether-settings", args: ["--page=4"] },
+                            { title: "Terminal", icon: "terminal", page: -1, cmd: "konsole", args: [] }
                         ]
 
                         delegate: Rectangle {
@@ -308,24 +312,24 @@ Window {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: Theme.radius.xs
-                            color: tileMouse.containsMouse ? Theme.colors.bgHover : Qt.rgba(1, 1, 1, 0.04)
+                            color: tileMouse.containsMouse ? Theme.colors.bgHover : Theme.colors.bgSurface
                             border.width: 1
-                            border.color: Qt.rgba(1, 1, 1, 0.06)
+                            border.color: Theme.colors.borderSubtle
 
                             ColumnLayout {
                                 anchors.centerIn: parent
                                 spacing: 6
-                                Text {
+                                AetherIcon {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: navTile.modelData.icon
-                                    font.pixelSize: 20
-                                    color: Theme.colors.textPrimary
+                                    name: navTile.modelData.icon
+                                    size: 24
+                                    color: Theme.colors.accentPrimary
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: navTile.modelData.title
                                     font.family: Theme.typography.familyUi
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.typography.bodySize
                                     color: Theme.colors.textPrimary
                                 }
                             }
@@ -537,7 +541,9 @@ Window {
                         AetherButton {
                             Layout.fillWidth: true; implicitHeight: 32; text: qsTr("Déconnexion")
                             variant: AetherButton.Variant.Danger
-                            onClicked: { AppLauncher.logoutSession(); Qt.quit() }
+                            onClicked: confirmAction.confirm(qsTr("Fermer la session ?"),
+                                                            qsTr("Toutes les applications ouvertes seront fermées. Le travail non enregistré sera perdu."),
+                                                            function() { AppLauncher.logoutSession(); Qt.quit() })
                         }
                     }
                 }
