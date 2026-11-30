@@ -1,0 +1,7 @@
+[Desktop Entry]
+Exec=/usr/libexec/plasma-dbus-run-session-if-needed /usr/local/bin/startaether-wayland
+TryExec=/usr/local/bin/startaether-wayland
+DesktopNames=Aether;KDE
+Name=Aether Desktop (Wayland)
+Comment=Aether Desktop Environment (Preview Session)
+Type=Application

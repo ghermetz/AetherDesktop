@@ -1,0 +1,1029 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import Aether.DesignSystem
+import Aether.Components
+
+Window {
+    id: panel
+
+    width: 430
+    flags: Qt.FramelessWindowHint
+    color: "transparent"
+
+    property string timeText: ""
+    property string dateText: ""
+    property bool wasActive: false
+    property int currentPage: typeof initialPanelPage !== "undefined" ? initialPanelPage : 0
+
+    onActiveChanged: {
+        if (active) {
+            wasActive = true
+        } else if (wasActive) {
+            closeOnDeactivateTimer.restart()
+        }
+    }
+
+    Timer {
+        id: closeOnDeactivateTimer
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (!panel.active) {
+                Qt.quit()
+            }
+        }
+    }
+    // 0=Navigation, 1=Personnalisation, 2=Notifications, 3=Réseau & Wi-Fi, 4=Son, 5=Calendrier & Média, 6=Bluetooth
+    property int calYear: (new Date()).getFullYear()
+    property int calMonth: (new Date()).getMonth() // 0-11
+
+    function monthDaysModel(year, month) {
+        var first = new Date(year, month, 1)
+        var startOffset = (first.getDay() + 6) % 7 // Monday = 0
+        var daysInMonth = new Date(year, month + 1, 0).getDate()
+        var today = new Date()
+        var isCurrentMonth = (today.getFullYear() === year && today.getMonth() === month)
+        var cells = []
+        for (var i = 0; i < 42; ++i) {
+            var dayNum = i - startOffset + 1
+            if (dayNum >= 1 && dayNum <= daysInMonth) {
+                cells.push({ day: dayNum, isToday: isCurrentMonth && dayNum === today.getDate() })
+            } else {
+                cells.push({ day: 0, isToday: false })
+            }
+        }
+        return cells
+    }
+
+    SystemTrayBackend {
+        id: trayBackend
+        Component.onCompleted: {
+            if (panel.currentPage === 3) scanWifi()
+            if (panel.currentPage === 4) refreshAudio()
+            if (panel.currentPage === 6) refreshBluetooth()
+        }
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            var now = new Date()
+            var fr = Qt.locale("fr_FR")
+            panel.timeText = fr.toString(now, "HH:mm")
+            panel.dateText = fr.toString(now, "dddd d MMMM yyyy")
+        }
+    }
+
+    GlassBlur {
+        targetWindow: panel
+        enabled: Theme.windowEffectEnabled && !Theme.isHighContrast
+        cornerRadius: 16
+    }
+
+    AetherGlassSurface {
+        anchors.fill: parent
+        cornerRadius: 16
+
+        Shortcut {
+            sequence: "Escape"
+            onActivated: Qt.quit()
+        }
+
+        glassContent: RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            // 1. Deepin / UbuntuDDE Left Vertical Icon Rail inside the Right Drawer
+            Rectangle {
+                Layout.fillHeight: true
+                implicitWidth: 48
+                color: Qt.rgba(0, 0, 0, Theme.isDark ? 0.22 : 0.06)
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.topMargin: Theme.spacing.md
+                    anchors.bottomMargin: Theme.spacing.md
+                    spacing: Theme.spacing.sm
+
+                    Repeater {
+                        model: [
+                            { page: 0, icon: "⊞", tip: "Navigation" },
+                            { page: 5, icon: "📅", tip: "Calendrier & Média" },
+                            { page: 1, icon: "🎨", tip: "Personnalisation" },
+                            { page: 3, icon: "🌐", tip: "Réseau & Wi-Fi" },
+                            { page: 6, icon: "ᛒ", tip: "Bluetooth" },
+                            { page: 4, icon: "🔊", tip: "Son (Sorties & Entrées)" },
+                            { page: 2, icon: "🔔", tip: "Notifications & Session" }
+                        ]
+
+                        delegate: Rectangle {
+                            id: railBtn
+                            required property var modelData
+                            Layout.alignment: Qt.AlignHCenter
+                            implicitWidth: 36
+                            implicitHeight: 36
+                            radius: Theme.radius.sm
+                            color: panel.currentPage === modelData.page
+                                ? Theme.colors.accentPrimary
+                                : (railMouse.containsMouse ? Theme.colors.bgHover : "transparent")
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: railBtn.modelData.icon
+                                font.pixelSize: 15
+                                color: panel.currentPage === railBtn.modelData.page ? Theme.colors.textOnAccent : Theme.colors.textPrimary
+                            }
+
+                            MouseArea {
+                                id: railMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    panel.currentPage = railBtn.modelData.page
+                                    if (railBtn.modelData.page === 3) {
+                                        trayBackend.refreshNetwork()
+                                        trayBackend.scanWifi()
+                                    } else if (railBtn.modelData.page === 4) {
+                                        trayBackend.refreshAudio()
+                                    } else if (railBtn.modelData.page === 5 || railBtn.modelData.page === 0) {
+                                        trayBackend.refreshMedia()
+                                    } else if (railBtn.modelData.page === 6) {
+                                        trayBackend.refreshBluetooth()
+                                    }
+                                }
+                            }
+
+                            Controls.ToolTip {
+                                visible: railMouse.containsMouse
+                                text: railBtn.modelData.tip
+                                delay: 200
+                                popupType: Controls.Popup.Window
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    // Open full aether-settings
+                    Rectangle {
+                        Layout.alignment: Qt.AlignHCenter
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        radius: Theme.radius.sm
+                        color: fullSetMouse.containsMouse ? Theme.colors.bgHover : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⚙"
+                            font.pixelSize: 16
+                            color: Theme.colors.textPrimary
+                        }
+                        MouseArea {
+                            id: fullSetMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: {
+                                AppLauncher.launch(["aether-settings"])
+                                Qt.quit()
+                            }
+                        }
+                        Controls.ToolTip {
+                            visible: fullSetMouse.containsMouse
+                            text: qsTr("Tous les paramètres")
+                            delay: 200
+                            popupType: Controls.Popup.Window
+                        }
+                    }
+                }
+            }
+
+            Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: Theme.colors.glassBorder }
+
+            // 2. Main Drawer Content
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                anchors.margins: Theme.spacing.lg
+                Layout.margins: Theme.spacing.lg
+                spacing: Theme.spacing.md
+
+                // Header: Avatar + Clock + Date + Close
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.md
+
+                    Rectangle {
+                        implicitWidth: 40
+                        implicitHeight: 40
+                        radius: Theme.radius.pill
+                        color: Theme.colors.accentPrimary
+                        Text {
+                            anchors.centerIn: parent
+                            text: "A"
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.titleMediumSize
+                            font.weight: Font.Bold
+                            color: Theme.colors.textOnAccent
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            text: panel.timeText
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: 28
+                            font.weight: Font.Light
+                            color: Theme.colors.textPrimary
+                        }
+                        Text {
+                            text: panel.dateText
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                    }
+
+                    AetherButton {
+                        implicitHeight: 28
+                        text: qsTr("✕")
+                        variant: AetherButton.Variant.Ghost
+                        onClicked: Qt.quit()
+                    }
+                }
+
+                // Section Title
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: {
+                        switch (panel.currentPage) {
+                        case 1: return qsTr("Personnalisation")
+                        case 2: return qsTr("Notifications & Session")
+                        case 3: return qsTr("Réseau & Wi-Fi")
+                        case 4: return qsTr("Son — Sorties & Entrées")
+                        case 5: return qsTr("Calendrier & Média")
+                        case 6: return qsTr("Bluetooth")
+                        default: return qsTr("Navigation")
+                        }
+                    }
+                    font.family: Theme.typography.familyUi
+                    font.pixelSize: Theme.typography.captionSize
+                    font.weight: Font.DemiBold
+                    color: Theme.colors.textSecondary
+                }
+
+                // Page 0: Deepin 3x4 Grid
+                GridLayout {
+                    visible: panel.currentPage === 0
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    columns: 3
+                    columnSpacing: 1
+                    rowSpacing: 1
+
+                    Repeater {
+                        model: [
+                            { title: "Comptes", icon: "👤", page: -1, cmd: "aether-settings", args: ["--page=5"] },
+                            { title: "Écrans", icon: "🖥", page: -1, cmd: "aether-settings", args: ["--page=2"] },
+                            { title: "Logithèque", icon: "🛍", page: -1, cmd: "aether-store", args: [] },
+                            { title: "Apparence", icon: "🎨", page: 1, cmd: "", args: [] },
+                            { title: "Réseau", icon: "🌐", page: 3, cmd: "", args: [] },
+                            { title: "Bluetooth", icon: "ᛒ", page: 6, cmd: "", args: [] },
+                            { title: "Son", icon: "🔊", page: 4, cmd: "", args: [] },
+                            { title: "Barre & Dock", icon: "▬", page: -1, cmd: "aether-settings", args: ["--page=1"] },
+                            { title: "Capture", icon: "📷", page: -1, cmd: "spectacle", args: [] },
+                            { title: "Dispositions", icon: "⊞", page: -1, cmd: "aether-snap-layouts", args: [] },
+                            { title: "Clavier", icon: "⌨", page: -1, cmd: "aether-settings", args: ["--page=4"] },
+                            { title: "Terminal", icon: ">_", page: -1, cmd: "konsole", args: [] }
+                        ]
+
+                        delegate: Rectangle {
+                            id: navTile
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: Theme.radius.xs
+                            color: tileMouse.containsMouse ? Theme.colors.bgHover : Qt.rgba(1, 1, 1, 0.04)
+                            border.width: 1
+                            border.color: Qt.rgba(1, 1, 1, 0.06)
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: navTile.modelData.icon
+                                    font.pixelSize: 20
+                                    color: Theme.colors.textPrimary
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: navTile.modelData.title
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: 11
+                                    color: Theme.colors.textPrimary
+                                }
+                            }
+
+                            MouseArea {
+                                id: tileMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: {
+                                    if (navTile.modelData.page >= 0) {
+                                        panel.currentPage = navTile.modelData.page
+                                        if (navTile.modelData.page === 3) { trayBackend.refreshNetwork(); trayBackend.scanWifi() }
+                                        if (navTile.modelData.page === 4) { trayBackend.refreshAudio() }
+                                    } else if (navTile.modelData.cmd === "konsole") {
+                                        AppLauncher.launch(["konsole", "foot"])
+                                        Qt.quit()
+                                    } else {
+                                        AppLauncher.launch([navTile.modelData.cmd], navTile.modelData.args)
+                                        Qt.quit()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Page 1: Personnalisation
+                ColumnLayout {
+                    visible: panel.currentPage === 1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.spacing.md
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: persoCol.implicitHeight + Theme.spacing.lg * 2
+                        ColumnLayout {
+                            id: persoCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.sm
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacing.xs
+                                AetherButton {
+                                    Layout.fillWidth: true; implicitHeight: 30; text: qsTr("Sombre")
+                                    variant: Theme.mode === Theme.Mode.Dark ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                    onClicked: Theme.mode = Theme.Mode.Dark
+                                }
+                                AetherButton {
+                                    Layout.fillWidth: true; implicitHeight: 30; text: qsTr("Clair")
+                                    variant: Theme.mode === Theme.Mode.Light ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                    onClicked: Theme.mode = Theme.Mode.Light
+                                }
+                            }
+
+                            AetherSwitch {
+                                text: qsTr("Effet de flou verre")
+                                checked: Theme.windowEffectEnabled
+                                onToggled: Theme.windowEffectEnabled = checked
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacing.xs
+                                AetherButton {
+                                    Layout.fillWidth: true; implicitHeight: 28; text: qsTr("Barre complète")
+                                    variant: AetherSettings.dockFullWidth ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                    onClicked: AetherSettings.dockFullWidth = true
+                                }
+                                AetherButton {
+                                    Layout.fillWidth: true; implicitHeight: 28; text: qsTr("Dock pilule")
+                                    variant: !AetherSettings.dockFullWidth ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                    onClicked: AetherSettings.dockFullWidth = false
+                                }
+                            }
+
+                            AetherSwitch {
+                                text: qsTr("Logo de la distribution")
+                                checked: AetherSettings.useDistroLogo
+                                onToggled: AetherSettings.useDistroLogo = checked
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+
+                // Page 2: Notifications & Session
+                ColumnLayout {
+                    visible: panel.currentPage === 2
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.spacing.sm
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        RowLayout {
+                            anchors.fill: parent
+                            AetherSwitch {
+                                text: qsTr("Ne pas déranger")
+                                checked: trayBackend.doNotDisturb
+                                onToggled: trayBackend.doNotDisturb = checked
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: qsTr("Notifications (%1)").arg(trayBackend.notificationCount)
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.bodySize
+                            font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+                        Item { Layout.fillWidth: true }
+                        AetherButton {
+                            visible: trayBackend.notificationCount > 0
+                            implicitHeight: 24
+                            text: qsTr("Tout effacer")
+                            variant: AetherButton.Variant.Ghost
+                            onClicked: trayBackend.clearNotifications()
+                        }
+                    }
+
+                    Text {
+                        visible: trayBackend.notificationCount === 0
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.spacing.md
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("Aucune notification")
+                        font.family: Theme.typography.familyUi
+                        font.pixelSize: Theme.typography.captionSize
+                        color: Theme.colors.textSecondary
+                    }
+
+                    ListView {
+                        visible: trayBackend.notificationCount > 0
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: trayBackend.notifications
+                        delegate: AetherCard {
+                            id: notifCard
+                            required property var modelData
+                            width: ListView.view.width
+                            height: Math.max(54, notifCol.implicitHeight + Theme.spacing.sm * 2)
+                            elevated: true
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: Theme.spacing.xs
+                                ColumnLayout {
+                                    id: notifCol
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: notifCard.modelData.appName + (notifCard.modelData.summary.length > 0 ? (" — " + notifCard.modelData.summary) : "")
+                                            font.family: Theme.typography.familyUi
+                                            font.pixelSize: Theme.typography.captionSize
+                                            font.weight: Font.DemiBold
+                                            color: Theme.colors.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            text: notifCard.modelData.time || ""
+                                            font.family: Theme.typography.familyUi
+                                            font.pixelSize: 10
+                                            color: Theme.colors.textSecondary
+                                        }
+                                    }
+                                    Text {
+                                        visible: (notifCard.modelData.body || "").length > 0
+                                        text: notifCard.modelData.body || ""
+                                        font.family: Theme.typography.familyUi
+                                        font.pixelSize: 11
+                                        color: Theme.colors.textSecondary
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                                AetherButton {
+                                    implicitWidth: 24
+                                    implicitHeight: 24
+                                    text: "✕"
+                                    variant: AetherButton.Variant.Ghost
+                                    onClicked: trayBackend.dismissNotification(notifCard.modelData.id)
+                                }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true; visible: trayBackend.notificationCount === 0 }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing.xs
+                        AetherButton {
+                            Layout.fillWidth: true; implicitHeight: 32; text: qsTr("Verrouiller")
+                            variant: AetherButton.Variant.Secondary
+                            onClicked: { AppLauncher.lockSession(); Qt.quit() }
+                        }
+                        AetherButton {
+                            Layout.fillWidth: true; implicitHeight: 32; text: qsTr("Déconnexion")
+                            variant: AetherButton.Variant.Danger
+                            onClicked: { AppLauncher.logoutSession(); Qt.quit() }
+                        }
+                    }
+                }
+
+                // Page 3: Réseau & Wi-Fi Submenu
+                ColumnLayout {
+                    visible: panel.currentPage === 3
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.spacing.sm
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: netHeadCol.implicitHeight + Theme.spacing.md * 2
+                        ColumnLayout {
+                            id: netHeadCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Image {
+                                    Layout.preferredWidth: 20; Layout.preferredHeight: 20; sourceSize: Qt.size(20, 20)
+                                    source: "image://theme/" + trayBackend.networkIcon
+                                    fillMode: Image.PreserveAspectFit
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: trayBackend.networkLabel
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary; elide: Text.ElideRight
+                                }
+                                AetherButton {
+                                    implicitHeight: 26; text: qsTr("Actualiser"); variant: AetherButton.Variant.Ghost
+                                    onClicked: { trayBackend.refreshNetwork(); trayBackend.scanWifi() }
+                                }
+                            }
+
+                            AetherSwitch {
+                                text: qsTr("Activer le Wi-Fi")
+                                checked: trayBackend.wifiEnabled
+                                onToggled: trayBackend.setWifiEnabled(checked)
+                            }
+                        }
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: trayBackend.wifiNetworks
+                        delegate: AetherCard {
+                            id: wifiCard
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 44
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: Theme.spacing.sm
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: (wifiCard.modelData.active ? "✓ " : "") + wifiCard.modelData.ssid
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    font.weight: wifiCard.modelData.active ? Font.DemiBold : Font.Normal
+                                    color: wifiCard.modelData.active ? Theme.colors.accentPrimary : Theme.colors.textPrimary
+                                    elide: Text.ElideRight
+                                }
+                                Text { text: wifiCard.modelData.signal + "%"; font.family: Theme.typography.familyMono; font.pixelSize: 10; color: Theme.colors.textSecondary }
+                                AetherButton {
+                                    visible: !wifiCard.modelData.active
+                                    implicitHeight: 24; text: qsTr("Connecter"); variant: AetherButton.Variant.Primary
+                                    onClicked: trayBackend.connectWifi(wifiCard.modelData.ssid)
+                                }
+                            }
+                        }
+                    }
+
+                    AetherButton {
+                        Layout.fillWidth: true; implicitHeight: 32; text: qsTr("Paramètres réseau complets ›")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: { AppLauncher.launch(["aether-settings"], ["--page=3"]); Qt.quit() }
+                    }
+                }
+
+                // Page 4: Son — Périphériques de Sortie et d'Entrée (PipeWire)
+                ColumnLayout {
+                    visible: panel.currentPage === 4
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.spacing.sm
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: qsTr("Périphériques de sortie")
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize; font.weight: Font.DemiBold
+                            color: Theme.colors.textSecondary
+                        }
+                        Item { Layout.fillWidth: true }
+                        AetherButton {
+                            implicitHeight: 24; text: qsTr("Actualiser"); variant: AetherButton.Variant.Ghost
+                            onClicked: trayBackend.refreshAudio()
+                        }
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: trayBackend.audioSinks
+                        delegate: AetherCard {
+                            id: sinkCard
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 68
+                            elevated: sinkCard.modelData.isDefault
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 4
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacing.xs
+                                    MouseArea {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 22
+                                        onClicked: trayBackend.setDefaultAudioDevice(sinkCard.modelData.id)
+                                        Text {
+                                            anchors.fill: parent
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: (sinkCard.modelData.isDefault ? "● " : "○ ") + sinkCard.modelData.name
+                                            font.family: Theme.typography.familyUi; font.pixelSize: 11
+                                            font.weight: sinkCard.modelData.isDefault ? Font.DemiBold : Font.Normal
+                                            color: sinkCard.modelData.isDefault ? Theme.colors.accentPrimary : Theme.colors.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                    AetherButton {
+                                        implicitHeight: 22; text: sinkCard.modelData.muted ? "🔇" : (sinkCard.modelData.volume + "%")
+                                        variant: AetherButton.Variant.Ghost
+                                        onClicked: trayBackend.toggleDeviceMute(sinkCard.modelData.id)
+                                    }
+                                }
+                                Controls.Slider {
+                                    Layout.fillWidth: true
+                                    from: 0; to: 100; stepSize: 5
+                                    value: Math.min(100, sinkCard.modelData.volume)
+                                    onMoved: trayBackend.setDeviceVolume(sinkCard.modelData.id, Math.round(value))
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: qsTr("Périphériques d'entrée (Microphones)")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textSecondary
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 140
+                        clip: true
+                        spacing: 4
+                        model: trayBackend.audioSources
+                        delegate: AetherCard {
+                            id: srcCard
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 68
+                            elevated: srcCard.modelData.isDefault
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 4
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacing.xs
+                                    MouseArea {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 22
+                                        onClicked: trayBackend.setDefaultAudioDevice(srcCard.modelData.id)
+                                        Text {
+                                            anchors.fill: parent
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: (srcCard.modelData.isDefault ? "● " : "○ ") + srcCard.modelData.name
+                                            font.family: Theme.typography.familyUi; font.pixelSize: 11
+                                            font.weight: srcCard.modelData.isDefault ? Font.DemiBold : Font.Normal
+                                            color: srcCard.modelData.isDefault ? Theme.colors.accentPrimary : Theme.colors.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                    AetherButton {
+                                        implicitHeight: 22; text: srcCard.modelData.muted ? "🔇" : (srcCard.modelData.volume + "%")
+                                        variant: AetherButton.Variant.Ghost
+                                        onClicked: trayBackend.toggleDeviceMute(srcCard.modelData.id)
+                                    }
+                                }
+                                Controls.Slider {
+                                    Layout.fillWidth: true
+                                    from: 0; to: 100; stepSize: 5
+                                    value: Math.min(100, srcCard.modelData.volume)
+                                    onMoved: trayBackend.setDeviceVolume(srcCard.modelData.id, Math.round(value))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Page 5: Budgie Raven — Calendrier & Lecteur Média MPRIS
+                ColumnLayout {
+                    visible: panel.currentPage === 5
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.spacing.sm
+
+                    // Monthly Calendar Card
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: calCol.implicitHeight + Theme.spacing.md * 2
+                        ColumnLayout {
+                            id: calCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                AetherButton {
+                                    implicitWidth: 28; implicitHeight: 24; text: "‹"; variant: AetherButton.Variant.Ghost
+                                    onClicked: {
+                                        if (panel.calMonth === 0) { panel.calMonth = 11; panel.calYear -= 1 }
+                                        else panel.calMonth -= 1
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: Qt.locale("fr_FR").toString(new Date(panel.calYear, panel.calMonth, 1), "MMMM yyyy")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                }
+                                AetherButton {
+                                    implicitWidth: 28; implicitHeight: 24; text: "›"; variant: AetherButton.Variant.Ghost
+                                    onClicked: {
+                                        if (panel.calMonth === 11) { panel.calMonth = 0; panel.calYear += 1 }
+                                        else panel.calMonth += 1
+                                    }
+                                }
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 7
+                                columnSpacing: 2
+                                rowSpacing: 2
+
+                                Repeater {
+                                    model: ["L", "M", "M", "J", "V", "S", "D"]
+                                    delegate: Text {
+                                        required property string modelData
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: modelData
+                                        font.family: Theme.typography.familyUi; font.pixelSize: 10; font.weight: Font.Bold
+                                        color: Theme.colors.textSecondary
+                                    }
+                                }
+
+                                Repeater {
+                                    model: panel.monthDaysModel(panel.calYear, panel.calMonth)
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        implicitHeight: 24
+                                        radius: Theme.radius.sm
+                                        color: modelData.isToday ? Theme.colors.accentPrimary : "transparent"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: modelData.day > 0
+                                            text: modelData.day > 0 ? modelData.day.toString() : ""
+                                            font.family: Theme.typography.familyUi; font.pixelSize: 11
+                                            font.weight: modelData.isToday ? Font.Bold : Font.Normal
+                                            color: modelData.isToday ? Theme.colors.textOnAccent : Theme.colors.textPrimary
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // MPRIS Media Player Card (Budgie Raven style)
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: mediaCol.implicitHeight + Theme.spacing.md * 2
+                        elevated: true
+                        ColumnLayout {
+                            id: mediaCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: trayBackend.mediaAvailable ? ("🎵 " + trayBackend.mediaPlayer) : qsTr("🎵 Lecteur média")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize; font.weight: Font.Bold
+                                    color: Theme.colors.textSecondary; elide: Text.ElideRight
+                                }
+                                AetherButton {
+                                    implicitHeight: 22; text: qsTr("Actualiser"); variant: AetherButton.Variant.Ghost
+                                    onClicked: trayBackend.refreshMedia()
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: trayBackend.mediaAvailable ? trayBackend.mediaTitle : qsTr("Aucune lecture en cours")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                color: Theme.colors.textPrimary; elide: Text.ElideRight
+                            }
+
+                            Text {
+                                visible: trayBackend.mediaAvailable && trayBackend.mediaArtist.length > 0
+                                Layout.fillWidth: true
+                                text: trayBackend.mediaArtist
+                                font.family: Theme.typography.familyUi; font.pixelSize: 11
+                                color: Theme.colors.textSecondary; elide: Text.ElideRight
+                            }
+
+                            RowLayout {
+                                visible: trayBackend.mediaAvailable
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: Theme.spacing.sm
+                                AetherButton { implicitWidth: 36; implicitHeight: 28; text: "⏮"; variant: AetherButton.Variant.Secondary; onClicked: trayBackend.mediaPrevious() }
+                                AetherButton { implicitWidth: 44; implicitHeight: 28; text: trayBackend.mediaPlaying ? "⏸" : "▶"; variant: AetherButton.Variant.Primary; onClicked: trayBackend.mediaPlayPause() }
+                                AetherButton { implicitWidth: 36; implicitHeight: 28; text: "⏭"; variant: AetherButton.Variant.Secondary; onClicked: trayBackend.mediaNext() }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+
+                // Page 6: Bluetooth Submenu
+                ColumnLayout {
+                    visible: panel.currentPage === 6
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.spacing.sm
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: btHeadCol.implicitHeight + Theme.spacing.md * 2
+                        ColumnLayout {
+                            id: btHeadCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: "ᛒ"
+                                    font.pixelSize: 18
+                                    font.weight: Font.Bold
+                                    color: trayBackend.bluetoothEnabled ? Theme.colors.accentPrimary : Theme.colors.textSecondary
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: !trayBackend.bluetoothAvailable
+                                        ? qsTr("Aucun adaptateur Bluetooth")
+                                        : (trayBackend.bluetoothEnabled ? qsTr("Bluetooth activé") : qsTr("Bluetooth désactivé"))
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary; elide: Text.ElideRight
+                                }
+                                AetherButton {
+                                    visible: trayBackend.bluetoothAvailable && trayBackend.bluetoothEnabled
+                                    implicitHeight: 26
+                                    text: trayBackend.bluetoothScanning ? qsTr("Recherche…") : qsTr("Rechercher")
+                                    variant: AetherButton.Variant.Ghost
+                                    onClicked: trayBackend.scanBluetooth()
+                                }
+                            }
+
+                            AetherSwitch {
+                                visible: trayBackend.bluetoothAvailable
+                                text: qsTr("Activer le Bluetooth")
+                                checked: trayBackend.bluetoothEnabled
+                                onToggled: trayBackend.setBluetoothEnabled(checked)
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: trayBackend.bluetoothAvailable && trayBackend.bluetoothEnabled && trayBackend.bluetoothDevices.length === 0
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.spacing.md
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("Aucun appareil Bluetooth détecté")
+                        font.family: Theme.typography.familyUi
+                        font.pixelSize: Theme.typography.captionSize
+                        color: Theme.colors.textSecondary
+                    }
+
+                    ListView {
+                        visible: trayBackend.bluetoothAvailable && trayBackend.bluetoothEnabled && trayBackend.bluetoothDevices.length > 0
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: trayBackend.bluetoothDevices
+                        delegate: AetherCard {
+                            id: btCard
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 48
+                            elevated: btCard.modelData.connected
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: Theme.spacing.sm
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: btCard.modelData.name
+                                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                        font.weight: btCard.modelData.connected ? Font.Bold : Font.Normal
+                                        color: btCard.modelData.connected ? Theme.colors.accentPrimary : Theme.colors.textPrimary
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        text: btCard.modelData.connected ? qsTr("Connecté") : btCard.modelData.mac
+                                        font.family: Theme.typography.familyUi; font.pixelSize: 10
+                                        color: Theme.colors.textSecondary
+                                    }
+                                }
+                                AetherButton {
+                                    implicitHeight: 26
+                                    text: btCard.modelData.connected ? qsTr("Déconnecter") : qsTr("Connecter")
+                                    variant: btCard.modelData.connected ? AetherButton.Variant.Secondary : AetherButton.Variant.Primary
+                                    onClicked: trayBackend.toggleBluetoothDevice(btCard.modelData.mac, btCard.modelData.connected)
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
+                        visible: !trayBackend.bluetoothAvailable || !trayBackend.bluetoothEnabled || trayBackend.bluetoothDevices.length === 0
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.colors.glassBorder }
+
+                // Bottom Quick Sliders (Global Volume & Transparence)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spacing.xs
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing.sm
+                        Text { text: "🔈"; font.pixelSize: 13; color: Theme.colors.textSecondary }
+                        Controls.Slider {
+                            Layout.fillWidth: true
+                            from: 0; to: 100; stepSize: 5
+                            value: trayBackend.defaultVolume
+                            onMoved: AppLauncher.launch(["wpctl"], ["set-volume", "@DEFAULT_AUDIO_SINK@", (Math.round(value) / 100.0).toFixed(2)])
+                        }
+                        Text { text: "🔊"; font.pixelSize: 13; color: Theme.colors.textPrimary }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacing.sm
+                        Text { text: "◐"; font.pixelSize: 13; color: Theme.colors.textSecondary }
+                        Controls.Slider {
+                            Layout.fillWidth: true
+                            from: 0.12; to: 0.95
+                            value: Theme.glassOpacity
+                            onMoved: Theme.glassOpacity = value
+                        }
+                        Text { text: "☀"; font.pixelSize: 13; color: Theme.colors.textPrimary }
+                    }
+                }
+            }
+        }
+    }
+}

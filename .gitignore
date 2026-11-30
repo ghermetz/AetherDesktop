@@ -1,0 +1,24 @@
+# Build directories
+build/
+build-*/
+cmake-build-*/
+target/
+
+# C/C++ & Qt generated artifacts
+*.o
+*.a
+*.so
+*.moc
+*.qmlc
+*.jsc
+*.rcc
+*.user
+
+# Python & caches
+__pycache__/
+*.pyc
+.cache/
+.vscode/
+.idea/
+*.swp
+*~

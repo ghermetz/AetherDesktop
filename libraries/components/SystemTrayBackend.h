@@ -1,0 +1,167 @@
+#pragma once
+
+#include <QFileSystemWatcher>
+#include <QObject>
+#include <QQmlEngine>
+#include <QVariantList>
+#include <QVariantMap>
+
+/**
+ * @brief Detects active network type (wired/wifi/offline), manages Wi-Fi, PipeWire audio, MPRIS media, and Freedesktop notifications.
+ */
+class SystemTrayBackend : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
+    QML_ELEMENT
+
+    Q_PROPERTY(QString networkType READ networkType NOTIFY networkChanged)
+    Q_PROPERTY(QString networkIcon READ networkIcon NOTIFY networkChanged)
+    Q_PROPERTY(QString networkLabel READ networkLabel NOTIFY networkChanged)
+    Q_PROPERTY(bool wifiEnabled READ wifiEnabled NOTIFY wifiEnabledChanged)
+    Q_PROPERTY(QVariantList wifiNetworks READ wifiNetworks NOTIFY wifiNetworksChanged)
+
+    Q_PROPERTY(QVariantList audioSinks READ audioSinks NOTIFY audioChanged)
+    Q_PROPERTY(QVariantList audioSources READ audioSources NOTIFY audioChanged)
+    Q_PROPERTY(int defaultVolume READ defaultVolume NOTIFY audioChanged)
+    Q_PROPERTY(bool defaultMuted READ defaultMuted NOTIFY audioChanged)
+
+    Q_PROPERTY(bool mediaAvailable READ mediaAvailable NOTIFY mediaChanged)
+    Q_PROPERTY(QString mediaPlayer READ mediaPlayer NOTIFY mediaChanged)
+    Q_PROPERTY(QString mediaTitle READ mediaTitle NOTIFY mediaChanged)
+    Q_PROPERTY(QString mediaArtist READ mediaArtist NOTIFY mediaChanged)
+    Q_PROPERTY(bool mediaPlaying READ mediaPlaying NOTIFY mediaChanged)
+
+    Q_PROPERTY(QVariantList notifications READ notifications NOTIFY notificationsChanged)
+    Q_PROPERTY(int notificationCount READ notificationCount NOTIFY notificationsChanged)
+    Q_PROPERTY(bool doNotDisturb READ doNotDisturb WRITE setDoNotDisturb NOTIFY doNotDisturbChanged)
+    Q_PROPERTY(int badgeRevision READ badgeRevision NOTIFY badgesChanged)
+
+    Q_PROPERTY(bool bluetoothAvailable READ bluetoothAvailable NOTIFY bluetoothChanged)
+    Q_PROPERTY(bool bluetoothEnabled READ bluetoothEnabled NOTIFY bluetoothChanged)
+    Q_PROPERTY(bool bluetoothScanning READ bluetoothScanning NOTIFY bluetoothChanged)
+    Q_PROPERTY(QVariantList bluetoothDevices READ bluetoothDevices NOTIFY bluetoothChanged)
+
+public:
+    explicit SystemTrayBackend(QObject *parent = nullptr);
+
+    QString networkType() const;
+    QString networkIcon() const;
+    QString networkLabel() const;
+    bool wifiEnabled() const;
+    QVariantList wifiNetworks() const;
+
+    QVariantList audioSinks() const;
+    QVariantList audioSources() const;
+    int defaultVolume() const;
+    bool defaultMuted() const;
+
+    bool mediaAvailable() const;
+    QString mediaPlayer() const;
+    QString mediaTitle() const;
+    QString mediaArtist() const;
+    bool mediaPlaying() const;
+
+    QVariantList notifications() const;
+    int notificationCount() const;
+    bool doNotDisturb() const;
+    void setDoNotDisturb(bool dnd);
+    int badgeRevision() const;
+
+    bool bluetoothAvailable() const;
+    bool bluetoothEnabled() const;
+    bool bluetoothScanning() const;
+    QVariantList bluetoothDevices() const;
+
+    Q_INVOKABLE void refreshNetwork();
+    Q_INVOKABLE void scanWifi();
+    Q_INVOKABLE void setWifiEnabled(bool enabled);
+    Q_INVOKABLE void connectWifi(const QString &ssid);
+
+    Q_INVOKABLE void refreshAudio();
+    Q_INVOKABLE void setDefaultAudioDevice(int deviceId);
+    Q_INVOKABLE void setDeviceVolume(int deviceId, int percent);
+    Q_INVOKABLE void toggleDeviceMute(int deviceId);
+
+    Q_INVOKABLE void refreshMedia();
+    Q_INVOKABLE void mediaPlayPause();
+    Q_INVOKABLE void mediaNext();
+    Q_INVOKABLE void mediaPrevious();
+
+    Q_INVOKABLE void startNotificationServer();
+    Q_INVOKABLE void clearNotifications();
+    Q_INVOKABLE void dismissNotification(uint id);
+    Q_INVOKABLE int badgeCountForApp(const QString &appId, const QString &label, const QStringList &cmds = {}) const;
+
+    Q_INVOKABLE void refreshBluetooth();
+    Q_INVOKABLE void setBluetoothEnabled(bool enabled);
+    Q_INVOKABLE void scanBluetooth();
+    Q_INVOKABLE void toggleBluetoothDevice(const QString &mac, bool currentlyConnected);
+
+public Q_SLOTS:
+    // org.freedesktop.Notifications D-Bus methods
+    QStringList GetCapabilities();
+    uint Notify(const QString &appName,
+                uint replacesId,
+                const QString &appIcon,
+                const QString &summary,
+                const QString &body,
+                const QStringList &actions,
+                const QVariantMap &hints,
+                int expireTimeout);
+    void CloseNotification(uint id);
+    void onUnityLauncherUpdate(const QString &appUri, const QVariantMap &properties);
+
+public:
+    static void parseWpctlAudio(const QString &output,
+                                QVariantList &sinksOut,
+                                QVariantList &sourcesOut,
+                                int &defaultVolOut,
+                                bool &defaultMutedOut);
+
+Q_SIGNALS:
+    void networkChanged();
+    void wifiEnabledChanged();
+    void wifiNetworksChanged();
+    void audioChanged();
+    void mediaChanged();
+    void notificationsChanged();
+    void doNotDisturbChanged();
+    void bluetoothChanged();
+    void badgesChanged();
+
+private:
+    void loadNotifications();
+    void saveNotifications();
+
+    QString m_networkType = QStringLiteral("offline");
+    QString m_networkIcon = QStringLiteral("network-offline");
+    QString m_networkLabel = QStringLiteral("Hors ligne");
+    bool m_wifiEnabled = false;
+    QVariantList m_wifiNetworks;
+
+    QVariantList m_audioSinks;
+    QVariantList m_audioSources;
+    int m_defaultVolume = 75;
+    bool m_defaultMuted = false;
+
+    QString m_mediaService;
+    bool m_mediaAvailable = false;
+    QString m_mediaPlayer;
+    QString m_mediaTitle;
+    QString m_mediaArtist;
+    bool m_mediaPlaying = false;
+
+    QString m_notifPath;
+    QFileSystemWatcher m_notifWatcher;
+    QVariantList m_notifications;
+    bool m_doNotDisturb = false;
+    uint m_nextNotifId = 1;
+    QVariantMap m_unityBadges;
+    int m_badgeRevision = 0;
+
+    bool m_bluetoothAvailable = false;
+    bool m_bluetoothEnabled = false;
+    bool m_bluetoothScanning = false;
+    QVariantList m_bluetoothDevices;
+};

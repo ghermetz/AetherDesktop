@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Aether Desktop — Session Initialization (runs inside kwin_wayland)
+set -uo pipefail
+
+# Export Wayland & desktop environment to systemd user & D-Bus activation
+# (required for xdg-desktop-portal, Flatpak apps, and Waydroid)
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd \
+        WAYLAND_DISPLAY \
+        DISPLAY \
+        XDG_CURRENT_DESKTOP \
+        XDG_SESSION_DESKTOP \
+        XDG_SESSION_TYPE \
+        XDG_DATA_DIRS \
+        XCURSOR_THEME \
+        XCURSOR_SIZE \
+        QT_QPA_PLATFORM 2>/dev/null || true
+fi
+
+# Start aether-session.target -> pulls in graphical-session.target (required by xdg-desktop-portal)
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user start aether-session.target 2>/dev/null || true
+    systemctl --user start plasma-xdg-desktop-portal-kde.service xdg-desktop-portal.service 2>/dev/null || true
+fi
+
+# Start KDE Wallet / Secret Service if available (for apps/browsers/launchers)
+if command -v kwalletd6 >/dev/null 2>&1; then
+    kwalletd6 >/dev/null 2>&1 &
+fi
+
+# Start Polkit authentication agent if available
+if [[ -x /usr/libexec/polkit-kde-authentication-agent-1 ]]; then
+    /usr/libexec/polkit-kde-authentication-agent-1 &
+elif [[ -x /usr/libexec/kf6/polkit-kde-authentication-agent-1 ]]; then
+    /usr/libexec/kf6/polkit-kde-authentication-agent-1 &
+fi
+
+# Pre-warm Waydroid user session if container service is active
+if command -v waydroid >/dev/null 2>&1 && systemctl is-active --quiet waydroid-container 2>/dev/null; then
+    waydroid session start >/dev/null 2>&1 &
+fi
+
+RELOAD_FLAG="${XDG_RUNTIME_DIR:-/tmp}/aether-reload-${UID}"
+rm -f "${RELOAD_FLAG}"
+
+while true; do
+    # Start Aether Wallpaper on all screens (LayerBackground)
+    /usr/local/bin/aether-wallpaper &
+    WALLPAPER_PID=$!
+
+    # Start Aether Dock/Taskbar (exiting cleanly without reload flag ends the session)
+    DOCK_RC=0
+    /usr/local/bin/aether-dock --exclusive || DOCK_RC=$?
+    kill "${WALLPAPER_PID}" 2>/dev/null || true
+    wait "${WALLPAPER_PID}" 2>/dev/null || true
+
+    if [[ -f "${RELOAD_FLAG}" ]]; then
+        rm -f "${RELOAD_FLAG}"
+        continue
+    fi
+    # Auto-recover if aether-dock crashed (non-zero exit code other than SIGTERM=143)
+    if [[ "${DOCK_RC}" -ne 0 && "${DOCK_RC}" -ne 143 ]]; then
+        sleep 0.5
+        continue
+    fi
+    break
+done
+
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user stop aether-session.target 2>/dev/null || true
+fi

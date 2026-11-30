@@ -1,0 +1,47 @@
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <LayerShellQt/Window>
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("aether-panel"));
+    app.setOrganizationName(QStringLiteral("AetherDesktop"));
+
+    const bool reserveSpace = app.arguments().contains(QStringLiteral("--exclusive"));
+
+    QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    QObject::connect(
+        &engine,
+        &QQmlApplicationEngine::objectCreated,
+        &app,
+        [reserveSpace](QObject *obj, const QUrl &) {
+            auto *window = qobject_cast<QQuickWindow *>(obj);
+            if (!window) {
+                return;
+            }
+            if (auto *layerWindow = LayerShellQt::Window::get(window)) {
+                layerWindow->setLayer(LayerShellQt::Window::LayerTop);
+                layerWindow->setAnchors(LayerShellQt::Window::Anchors(
+                    LayerShellQt::Window::AnchorTop
+                    | LayerShellQt::Window::AnchorLeft
+                    | LayerShellQt::Window::AnchorRight));
+                layerWindow->setExclusiveZone(reserveSpace ? 36 : 0);
+                layerWindow->setKeyboardInteractivity(
+                    LayerShellQt::Window::KeyboardInteractivityNone);
+                layerWindow->setScope(QStringLiteral("aether-panel"));
+            }
+            window->show();
+        },
+        Qt::DirectConnection
+    );
+
+    engine.loadFromModule("Aether.Panel", "PanelWindow");
+    if (engine.rootObjects().isEmpty()) {
+        return -1;
+    }
+
+    return app.exec();
+}

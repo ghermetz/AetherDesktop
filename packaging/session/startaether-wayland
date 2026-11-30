@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Aether Desktop — Wayland Session Entrypoint (kwin_wayland)
+set -euo pipefail
+
+export LANG="fr_FR.UTF-8"
+export LC_TIME="fr_FR.UTF-8"
+export XKB_DEFAULT_LAYOUT="fr"
+export XKB_DEFAULT_VARIANT="oss"
+export XKB_DEFAULT_MODEL="pc105"
+
+export XDG_CURRENT_DESKTOP="Aether:KDE"
+export XDG_SESSION_DESKTOP="aether"
+export XDG_SESSION_TYPE="wayland"
+export QT_QPA_PLATFORM="wayland"
+export QT_WAYLAND_DISABLE_WINDOWDECORATION="0"
+export XCURSOR_THEME="Aether-Glass"
+export XCURSOR_SIZE="24"
+
+export PATH="/usr/local/bin:${PATH}"
+export LD_LIBRARY_PATH="/usr/local/lib64:/usr/local/lib:${LD_LIBRARY_PATH:-}"
+export QML_IMPORT_PATH="/usr/local/lib64/qml:/usr/local/lib/qml:${QML_IMPORT_PATH:-}"
+export XDG_DATA_DIRS="/usr/local/share:${XDG_DATA_DIRS:-/usr/share}"
+export XDG_CONFIG_DIRS="/usr/local/share/aether/xdg:${XDG_CONFIG_DIRS:-/etc/xdg}"
+
+exec kwin_wayland --xwayland --exit-with-session="/usr/local/bin/aether-session-init"

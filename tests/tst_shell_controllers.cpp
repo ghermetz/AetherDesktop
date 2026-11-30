@@ -1,0 +1,135 @@
+#include <QTest>
+#include <QFile>
+#include <QStandardPaths>
+
+#include "AetherSettings.h"
+#include "AppLauncher.h"
+#include "DesktopAppModel.h"
+#include "DockController.h"
+#include "SnapController.h"
+#include "StoreBackend.h"
+
+class TestShellControllers : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QFile::remove(AetherSettings().configFilePath());
+    }
+
+    void testSettingsPersistenceAndClamping()
+    {
+        AetherSettings settings;
+        QVERIFY(QFile::exists(settings.configFilePath()));
+
+        settings.setGlassOpacity(0.01);
+        QCOMPARE(settings.glassOpacity(), 0.10);
+
+        settings.setGlassOpacity(2.5);
+        QCOMPARE(settings.glassOpacity(), 1.0);
+
+        settings.setDockFullWidth(false);
+        settings.setDockCentered(true);
+        settings.setUseDistroLogo(true);
+
+        AetherSettings reloaded;
+        QCOMPARE(reloaded.dockFullWidth(), false);
+        QCOMPARE(reloaded.dockCentered(), true);
+        QCOMPARE(reloaded.useDistroLogo(), true);
+
+        settings.setDockHeight(72);
+        settings.setDockSideMargin(24);
+        settings.setDockCornerRadius(20);
+        settings.setDockPosition(QStringLiteral("top"));
+
+        const int initialPinned = settings.pinnedApps().size();
+        settings.pinApp(QStringLiteral("test.desktop"), QStringLiteral("Test"), QStringLiteral("test-icon"), {QStringLiteral("true")});
+        QVERIFY(settings.isPinned(QStringLiteral("test.desktop")));
+        QCOMPARE(settings.pinnedApps().size(), initialPinned + 1);
+        settings.movePinnedApp(initialPinned, 0);
+        QCOMPARE(settings.pinnedApps().first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("test.desktop"));
+        settings.unpinApp(QStringLiteral("test.desktop"));
+        QVERIFY(!settings.isPinned(QStringLiteral("test.desktop")));
+        QCOMPARE(settings.pinnedApps().size(), initialPinned);
+    }
+
+    void testDockControllerLogoResolution()
+    {
+        DockController controller;
+        QVERIFY(controller.fullWidth());
+        QVERIFY(!controller.centered());
+        QCOMPARE(controller.resolvedStartLogo(), QStringLiteral("qrc:/qt/qml/Aether/Dock/aether-logo.svg"));
+
+        controller.setUseDistroLogo(true);
+        QVERIFY(controller.resolvedStartLogo().startsWith(QStringLiteral("image://theme/")));
+
+        controller.setCustomLogoPath(QStringLiteral("file:///tmp/custom.svg"));
+        QCOMPARE(controller.resolvedStartLogo(), QStringLiteral("file:///tmp/custom.svg"));
+    }
+
+    void testAppLauncherResolvesFedoraUtilities()
+    {
+        AppLauncher launcher;
+        QVERIFY(!launcher.resolveExecutable({QStringLiteral("dolphin")}).isEmpty());
+        QVERIFY(!launcher.resolveExecutable({QStringLiteral("konsole")}).isEmpty());
+        QVERIFY(!launcher.resolveExecutable({QStringLiteral("spectacle")}).isEmpty());
+        QVERIFY(!launcher.resolveExecutable({QStringLiteral("kwrite"), QStringLiteral("kate")}).isEmpty());
+        QVERIFY(!launcher.resolveExecutable({QStringLiteral("plasma-systemmonitor")}).isEmpty());
+        QVERIFY(launcher.resolveExecutable({QStringLiteral("does-not-exist-123")}).isEmpty());
+    }
+
+    void testDesktopAppModelDiscoversAndFilters()
+    {
+        DesktopAppModel model;
+        QVERIFY(model.rowCount() > 0);
+        const int totalCount = model.rowCount();
+
+        model.setFilterText(QStringLiteral("konsole"));
+        QVERIFY(model.rowCount() >= 1);
+        QVERIFY(model.rowCount() <= totalCount);
+
+        model.setFilterText(QStringLiteral("nonexistent-app-xyz-999"));
+        QCOMPARE(model.rowCount(), 0);
+
+        model.setFilterText(QString());
+        QCOMPARE(model.rowCount(), totalCount);
+    }
+
+    void testSnapControllerGeneratesLayouts()
+    {
+        const QString s2 = SnapController::generateKWinScript(SnapController::TwoColumns);
+        QVERIFY(s2.contains(QStringLiteral("KWin.PlacementArea")));
+        QVERIFY(s2.contains(QStringLiteral("[0.5, 0, 0.5, 1.0]")));
+
+        const QString s3 = SnapController::generateKWinScript(SnapController::MainPlusTwo);
+        QVERIFY(s3.contains(QStringLiteral("[0.55, 0.5, 0.45, 0.5]")));
+
+        const QString s4 = SnapController::generateKWinScript(SnapController::FourCorners);
+        QVERIFY(s4.contains(QStringLiteral("[0.5, 0.5, 0.5, 0.5]")));
+    }
+
+    void testStoreBackendParsers()
+    {
+        const auto dnf = StoreBackend::parseDnfUpdates(
+            QStringLiteral("mesa-dri-drivers.x86_64   26.2.8-1.fc45   updates\n"));
+        QCOMPARE(dnf.size(), 1);
+        QCOMPARE(dnf.first().toMap().value(QStringLiteral("source")).toString(), QStringLiteral("DNF"));
+
+        const auto flatpak = StoreBackend::parseFlatpakUpdates(
+            QStringLiteral("Blender\torg.blender.Blender\t4.3.0\n"));
+        QCOMPARE(flatpak.size(), 1);
+        QCOMPARE(flatpak.first().toMap().value(QStringLiteral("id")).toString(), QStringLiteral("org.blender.Blender"));
+
+        const auto snap = StoreBackend::parseSnapUpdates(
+            QStringLiteral("Name   Version  Rev  Tracking  Publisher  Notes\nfirefox  134.0  5500  latest/stable  mozilla  -\n"));
+        QCOMPARE(snap.size(), 1);
+        QCOMPARE(snap.first().toMap().value(QStringLiteral("source")).toString(), QStringLiteral("Snap"));
+    }
+};
+
+QTEST_MAIN(TestShellControllers)
+
+#include "tst_shell_controllers.moc"

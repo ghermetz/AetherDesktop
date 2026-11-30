@@ -1,0 +1,42 @@
+[kwin]
+Edit Tiles=Meta+Shift+T,none,Toggle Tiles Editor
+Show Desktop=Meta+D,Meta+D,Peek at Desktop
+Switch One Desktop Down=Meta+Ctrl+Down,none,Switch One Desktop Down
+Switch One Desktop Up=Meta+Ctrl+Up,none,Switch One Desktop Up
+Switch One Desktop to the Left=Meta+Ctrl+Left,none,Switch One Desktop to the Left
+Switch One Desktop to the Right=Meta+Ctrl+Right,none,Switch One Desktop to the Right
+Walk Through Windows=Alt+Tab,Alt+Tab,Walk Through Windows
+Walk Through Windows (Reverse)=Alt+Shift+Backtab,Alt+Shift+Backtab,Walk Through Windows (Reverse)
+Window Close=Alt+F4,Alt+F4,Close Window
+Window Fullscreen=F11,none,Make Window Fullscreen
+Window Maximize=Meta+Up,Meta+PgUp,Maximize Window
+Window Minimize=Meta+PgDown,none,Minimize Window
+Window One Desktop to the Left=Meta+Shift+Left,none,Window One Desktop to the Left
+Window One Desktop to the Right=Meta+Shift+Right,none,Window One Desktop to the Right
+Window Quick Tile Bottom=Meta+Down,none,Quick Tile Window to the Bottom
+Window Quick Tile Left=Meta+Left,Meta+Left,Quick Tile Window to the Left
+Window Quick Tile Right=Meta+Right,Meta+Right,Quick Tile Window to the Right
+
+[ksmserver]
+Lock Session=Meta+L,Screensaver,Lock Session
+
+[aether-launcher.desktop]
+_launch=Alt+F1\tMeta+Space\tMeta+R,none,Ouvrir le menu Démarrer Aether
+
+[aether-control-panel.desktop]
+_launch=Meta+I,none,Ouvrir le panneau de contrôle Aether
+
+[aether-snap-layouts.desktop]
+_launch=Meta+Z,none,Dispositions des fenêtres Aether
+
+[pcmanfm-qt.desktop]
+_launch=Meta+E,none,Ouvrir le gestionnaire de fichiers
+
+[foot.desktop]
+_launch=Ctrl+Alt+T\tMeta+T,none,Ouvrir le terminal
+
+[org.kde.spectacle.desktop]
+_launch=Meta+Shift+S\tPrint,none,Capture d'écran
+
+[org.kde.plasma-systemmonitor.desktop]
+_launch=Ctrl+Shift+Esc\tCtrl+Alt+Del,none,Ouvrir le moniteur système

@@ -1,0 +1,49 @@
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <LayerShellQt/Window>
+
+#include "ThemeIconProvider.h"
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("aether-launcher"));
+    app.setOrganizationName(QStringLiteral("AetherDesktop"));
+
+    QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
+    QObject::connect(
+        &engine,
+        &QQmlApplicationEngine::objectCreated,
+        &app,
+        [](QObject *obj, const QUrl &) {
+            auto *window = qobject_cast<QQuickWindow *>(obj);
+            if (!window) {
+                return;
+            }
+            if (auto *layerWindow = LayerShellQt::Window::get(window)) {
+                layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
+                layerWindow->setAnchors(LayerShellQt::Window::Anchors(
+                    LayerShellQt::Window::AnchorBottom
+                    | LayerShellQt::Window::AnchorLeft));
+                layerWindow->setMargins(QMargins(8, 0, 0, 10));
+                layerWindow->setExclusiveZone(0);
+                layerWindow->setKeyboardInteractivity(
+                    LayerShellQt::Window::KeyboardInteractivityOnDemand);
+                layerWindow->setScope(QStringLiteral("aether-launcher"));
+            }
+            window->show();
+            window->requestActivate();
+        },
+        Qt::DirectConnection
+    );
+
+    engine.loadFromModule("Aether.Launcher", "LauncherWindow");
+    if (engine.rootObjects().isEmpty()) {
+        return -1;
+    }
+
+    return app.exec();
+}

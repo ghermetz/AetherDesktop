@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Aether Snap Layouts
+Exec=/usr/local/bin/aether-snap-layouts
+Type=Application
+NoDisplay=true

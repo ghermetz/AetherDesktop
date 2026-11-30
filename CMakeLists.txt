@@ -1,0 +1,60 @@
+cmake_minimum_required(VERSION 3.28)
+
+project(AetherDesktop
+    VERSION 0.1.0
+    DESCRIPTION "Aether Desktop Environment for Fedora Linux"
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
+include(CTest)
+
+find_package(ECM 6.0 NO_MODULE)
+if(ECM_FOUND)
+    list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+    include(KDEInstallDirs)
+    include(KDECMakeSettings)
+    include(KDECompilerSettings NO_POLICY_SCOPE)
+else()
+    include(GNUInstallDirs)
+endif()
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick Qml DBus)
+find_package(KF6 6.0 REQUIRED COMPONENTS WindowSystem)
+find_package(LayerShellQt REQUIRED)
+find_package(KWayland REQUIRED)
+qt_standard_project_setup(REQUIRES 6.8)
+
+set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
+set(QML_IMPORT_PATH "${CMAKE_BINARY_DIR}/qml" CACHE STRING "QML import path for tooling" FORCE)
+
+# Modules M1 (Design System & Components)
+add_subdirectory(libraries/design-system)
+add_subdirectory(libraries/components)
+
+# Modules M2 (Shell)
+add_subdirectory(shell/panel)
+add_subdirectory(shell/dock)
+add_subdirectory(shell/launcher)
+add_subdirectory(shell/control-panel)
+add_subdirectory(shell/snap-layouts)
+add_subdirectory(shell/workspace)
+
+# Modules M6 (Applications natives)
+add_subdirectory(apps/control-center)
+add_subdirectory(apps/store)
+
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()
+
+message(STATUS "AetherDesktop ${PROJECT_VERSION} configured (Qt ${Qt6_VERSION})")

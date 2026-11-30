@@ -1,0 +1,42 @@
+qt_add_qml_module(aether_components
+    URI Aether.Components
+    VERSION 1.0
+    OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/Components"
+    SOURCES
+        AppLauncher.h
+        AppLauncher.cpp
+        DesktopAppModel.h
+        DesktopAppModel.cpp
+        GlassBlur.h
+        GlassBlur.cpp
+        SystemTrayBackend.h
+        SystemTrayBackend.cpp
+        ThemeIconProvider.h
+    QML_FILES
+        AetherButton.qml
+        AetherCard.qml
+        AetherDialog.qml
+        AetherGlassSurface.qml
+        AetherSwitch.qml
+        AetherTextField.qml
+)
+
+target_link_libraries(aether_components
+    PRIVATE
+        Qt6::Core
+        Qt6::DBus
+        Qt6::Gui
+        Qt6::Quick
+        Qt6::Qml
+        KF6::WindowSystem
+        aether_design_system
+)
+
+install(TARGETS aether_components aether_componentsplugin
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+)
+target_include_directories(aether_components PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/Components"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
+)

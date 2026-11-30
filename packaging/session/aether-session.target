@@ -1,0 +1,4 @@
+[Unit]
+Description=Aether Desktop Wayland Session
+Wants=graphical-session.target
+Before=graphical-session.target

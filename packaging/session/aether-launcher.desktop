@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Menu Démarrer Aether
+Exec=/usr/local/bin/aether-launcher
+Type=Application
+NoDisplay=true
