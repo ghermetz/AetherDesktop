@@ -32,7 +32,13 @@ find_package(LayerShellQt REQUIRED)
 find_package(KWayland REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
-set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
+# Where the QML modules are installed, relative to the prefix: lets each executable locate them
+# from its own location at run time (see libraries/design-system/AetherQmlPaths.h).
+add_compile_definitions(AETHER_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}")
+
+# Relative to each installed executable, so that the install tree works from any prefix (or moved)
+# without relying on LD_LIBRARY_PATH. The QML plugins get their own depth below.
+set(CMAKE_INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 set(QML_IMPORT_PATH "${CMAKE_BINARY_DIR}/qml" CACHE STRING "QML import path for tooling" FORCE)

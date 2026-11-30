@@ -29,3 +29,8 @@ target_link_libraries(aether-snap-layouts PRIVATE
 )
 
 install(TARGETS aether-snap-layouts RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+# Ship the QML module with the executable so that the installed binary is self-sufficient.
+install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/SnapLayouts"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
+)

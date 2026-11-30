@@ -24,3 +24,8 @@ target_link_libraries(aether-wallpaper PRIVATE
 )
 
 install(TARGETS aether-wallpaper RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+# Ship the QML module with the executable so that the installed binary is self-sufficient.
+install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/Wallpaper"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
+)

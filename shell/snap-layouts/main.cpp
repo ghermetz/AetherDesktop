@@ -1,5 +1,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+
+#include "AetherQmlPaths.h"
 #include <QQuickWindow>
 #include <LayerShellQt/Window>
 
@@ -13,7 +15,7 @@ int main(int argc, char *argv[])
     app.setOrganizationName(QStringLiteral("AetherDesktop"));
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.SnapLayouts"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,

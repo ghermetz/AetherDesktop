@@ -25,3 +25,8 @@ target_link_libraries(aether-control-panel PRIVATE
 )
 
 install(TARGETS aether-control-panel RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+# Ship the QML module with the executable so that the installed binary is self-sufficient.
+install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/ControlPanel"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
+)

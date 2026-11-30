@@ -1,5 +1,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+
+#include "AetherQmlPaths.h"
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <LayerShellQt/Window>
@@ -23,7 +25,7 @@ int main(int argc, char *argv[])
     }
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.ControlPanel"));
     engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
     engine.rootContext()->setContextProperty(QStringLiteral("initialPanelPage"), initialPage);
     QObject::connect(

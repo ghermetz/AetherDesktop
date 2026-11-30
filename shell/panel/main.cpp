@@ -1,5 +1,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+
+#include "AetherQmlPaths.h"
 #include <QQuickWindow>
 #include <LayerShellQt/Window>
 
@@ -15,7 +17,7 @@ int main(int argc, char *argv[])
     const bool reserveSpace = app.arguments().contains(QStringLiteral("--exclusive"));
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.Panel"));
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,

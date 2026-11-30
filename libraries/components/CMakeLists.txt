@@ -32,6 +32,9 @@ target_link_libraries(aether_components
         aether_design_system
 )
 
+# The plugin is installed three levels deeper: <libdir>/qml/Aether/Components/.
+set_target_properties(aether_componentsplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../..")
+
 install(TARGETS aether_components aether_componentsplugin
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"

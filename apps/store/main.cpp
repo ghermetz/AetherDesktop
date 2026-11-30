@@ -1,6 +1,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 
+#include "AetherQmlPaths.h"
+
 #include "ThemeIconProvider.h"
 
 int main(int argc, char *argv[])
@@ -13,7 +15,7 @@ int main(int argc, char *argv[])
     app.setOrganizationName(QStringLiteral("AetherDesktop"));
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.Store"));
     engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
     QObject::connect(
         &engine,

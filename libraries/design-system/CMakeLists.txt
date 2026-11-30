@@ -22,6 +22,9 @@ target_link_libraries(aether_design_system
     PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml
 )
 
+# The plugin is installed three levels deeper: <libdir>/qml/Aether/DesignSystem/.
+set_target_properties(aether_design_systemplugin PROPERTIES INSTALL_RPATH "$ORIGIN/../../..")
+
 install(TARGETS aether_design_system aether_design_systemplugin
     LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"

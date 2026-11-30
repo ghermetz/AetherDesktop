@@ -1,6 +1,8 @@
 #include <QGuiApplication>
 #include <QHash>
 #include <QQmlApplicationEngine>
+
+#include "AetherQmlPaths.h"
 #include <QQmlComponent>
 #include <QQuickWindow>
 #include <QScreen>
@@ -16,7 +18,7 @@ int main(int argc, char *argv[])
     app.setOrganizationName(QStringLiteral("AetherDesktop"));
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.Wallpaper"));
 
     QQmlComponent comp(&engine);
     comp.loadFromModule("Aether.Wallpaper", "WallpaperWindow");

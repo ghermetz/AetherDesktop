@@ -1,6 +1,8 @@
 #include <QGuiApplication>
 #include <QHash>
 #include <QQmlApplicationEngine>
+
+#include "AetherQmlPaths.h"
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -24,7 +26,7 @@ int main(int argc, char *argv[])
     const bool useDistroLogo = app.arguments().contains(QStringLiteral("--distro-logo"));
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.Dock"));
     engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
     engine.addImageProvider(QStringLiteral("winthumb"), new WindowThumbnailProvider());
     engine.rootContext()->setContextProperty(QStringLiteral("initialReserveSpace"), reserveSpace);

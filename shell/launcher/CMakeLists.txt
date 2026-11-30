@@ -25,3 +25,8 @@ target_link_libraries(aether-launcher PRIVATE
 )
 
 install(TARGETS aether-launcher RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
+# Ship the QML module with the executable so that the installed binary is self-sufficient.
+install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/Launcher"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
+)

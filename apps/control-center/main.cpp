@@ -1,5 +1,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+
+#include "AetherQmlPaths.h"
 #include <QQmlContext>
 
 #include "ThemeIconProvider.h"
@@ -21,7 +23,7 @@ int main(int argc, char *argv[])
     }
 
     QQmlApplicationEngine engine;
-    engine.addImportPath(QStringLiteral(AETHER_QML_IMPORT_DIR));
+    addAetherQmlImportPath(engine, QStringLiteral("Aether.SettingsApp"));
     engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
     engine.rootContext()->setContextProperty(QStringLiteral("initialSettingsPage"), initialPage);
     QObject::connect(
