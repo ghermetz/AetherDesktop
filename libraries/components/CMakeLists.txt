@@ -15,11 +15,23 @@ qt_add_qml_module(aether_components
     QML_FILES
         AetherButton.qml
         AetherCard.qml
+        AetherConfirmDialog.qml
         AetherDialog.qml
         AetherGlassSurface.qml
+        AetherIcon.qml
         AetherSwitch.qml
         AetherTextField.qml
 )
+
+# The shell's own glyph set, embedded: it does not depend on the icon theme of the machine.
+qt_add_resources(aether_components "aether_shell_icons"
+    PREFIX "/aether/icons"
+    BASE "icons"
+    FILES icons/appearance.svg icons/applications.svg icons/audio.svg icons/bluetooth.svg icons/calendar.svg
+          icons/camera.svg icons/display.svg icons/dock.svg icons/keyboard.svg icons/layout.svg
+          icons/network.svg icons/notifications.svg icons/settings.svg icons/store.svg icons/terminal.svg icons/user.svg
+)
+
 
 target_link_libraries(aether_components
     PRIVATE

@@ -73,6 +73,7 @@ if(Qt6Test_FOUND)
         Qt6::Test
         Qt6::Gui
         Qt6::Qml
+        Qt6::Quick
         Qt6::DBus
         LayerShellQt::Interface
     )

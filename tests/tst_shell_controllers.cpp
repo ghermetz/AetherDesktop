@@ -1,4 +1,6 @@
+#include <QPainter>
 #include <QTest>
+#include <QTemporaryDir>
 #include <QFile>
 #include <QStandardPaths>
 #include <QSettings>
@@ -10,6 +12,7 @@
 #include "DockController.h"
 #include "SnapController.h"
 #include "StoreBackend.h"
+#include "ThemeIconProvider.h"
 
 class TestShellControllers : public QObject
 {
@@ -177,6 +180,40 @@ private Q_SLOTS:
         QVERIFY(StoreBackend::isValidCoprSlug(QStringLiteral("group/sub/app.rpms")));
         QVERIFY(!StoreBackend::isValidCoprSlug(QStringLiteral("--enablerepo=*")));
         QVERIFY(!StoreBackend::isValidCoprSlug(QStringLiteral("owner")));
+    }
+    void testThemeIconProviderFlattensToTheRequestedColor()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QImage shape(16, 16, QImage::Format_ARGB32);
+        shape.fill(Qt::transparent);
+        QPainter shapePainter(&shape);
+        shapePainter.fillRect(3, 3, 10, 10, Qt::black);
+        shapePainter.end();
+        const QString path = dir.filePath(QStringLiteral("icon.png"));
+        QVERIFY(shape.save(path, "PNG"));
+
+        ThemeIconProvider provider;
+        QSize size;
+        const QPixmap plain = provider.requestPixmap(path, &size, QSize(32, 32));
+        const QPixmap flat = provider.requestPixmap(path + QStringLiteral("#ff0000"), &size, QSize(32, 32));
+        QVERIFY(!plain.isNull());
+        QCOMPARE(flat.size(), plain.size());
+
+        const QImage img = flat.toImage();
+        int opaque = 0;
+        for (int y = 0; y < img.height(); ++y) {
+            for (int x = 0; x < img.width(); ++x) {
+                const QColor c = img.pixelColor(x, y);
+                if (c.alpha() < 200) {
+                    continue;
+                }
+                ++opaque;
+                QVERIFY2(c.red() >= 250 && c.green() <= 10 && c.blue() <= 10,
+                         "every opaque pixel must carry exactly the requested color");
+            }
+        }
+        QVERIFY(opaque > 0);
     }
 };
 

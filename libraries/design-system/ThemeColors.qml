@@ -61,24 +61,27 @@ QtObject {
         default: return "#A0AAB8"
         }
     }
-    readonly property color textOnAccent: "#FFFFFF"
+    // White text must stay readable on the accent and on the danger color (WCAG AA: 4.5:1 at 13 px).
+    // Dark theme: #2563EB gives 5.2:1 and #1D4ED8 6.7:1, where #3B82F6 and #60A5FA gave 3.7:1 and 2.5:1.
+    // High contrast keeps its bright accents and puts dark text on them instead.
+    readonly property color textOnAccent: isHighContrast ? "#0A0A0A" : "#FFFFFF"
     readonly property color accentPrimary: {
         switch (mode) {
         case Theme.Mode.Light: return "#2563EB"
         case Theme.Mode.HighContrast: return "#60A5FA"
-        default: return "#3B82F6"
+        default: return "#2563EB"
         }
     }
     readonly property color accentHover: {
         switch (mode) {
         case Theme.Mode.Light: return "#1D4ED8"
         case Theme.Mode.HighContrast: return "#93C5FD"
-        default: return "#60A5FA"
+        default: return "#1D4ED8"
         }
     }
     readonly property color statusSuccess: mode === Theme.Mode.Light ? "#16A34A" : (isHighContrast ? "#4ADE80" : "#22C55E")
     readonly property color statusWarning: mode === Theme.Mode.Light ? "#D97706" : (isHighContrast ? "#FBBF24" : "#F59E0B")
-    readonly property color statusDanger: mode === Theme.Mode.Light ? "#DC2626" : (isHighContrast ? "#F87171" : "#EF4444")
+    readonly property color statusDanger: mode === Theme.Mode.Light ? "#DC2626" : (isHighContrast ? "#F87171" : "#DC2626")
 
     // --- Deepin / Liquid Glass Tokens ---
     readonly property color glassTint: {
