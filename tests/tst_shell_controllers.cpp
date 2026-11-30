@@ -169,7 +169,7 @@ private Q_SLOTS:
         QVERIFY(!StoreBackend::isValidFlatpakRemoteName(QStringLiteral("two words")));
         QVERIFY(!StoreBackend::isValidFlatpakRemoteName(QStringLiteral("   ")));
         QVERIFY(StoreBackend::isValidRepoUrl(QStringLiteral("https://dl.flathub.org/repo/")));
-        QVERIFY(StoreBackend::isValidRepoUrl(QStringLiteral("http://example.org/repo")));
+        QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("http://example.org/repo")));
         QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("file:///etc")));
         QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("--disable-repo=https://example.org")));
         QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("https://user:secret@example.org/repo")));

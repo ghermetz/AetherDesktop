@@ -420,7 +420,7 @@ bool StoreBackend::isValidRepoUrl(const QString &url)
 {
     const QUrl parsed(url.trimmed());
     return parsed.isValid() && !parsed.host().isEmpty() && parsed.userInfo().isEmpty()
-        && (parsed.scheme() == QStringLiteral("https") || parsed.scheme() == QStringLiteral("http"));
+        && parsed.scheme() == QStringLiteral("https");
 }
 
 bool StoreBackend::isValidCoprSlug(const QString &slug)
