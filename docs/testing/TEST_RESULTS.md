@@ -1,0 +1,56 @@
+# Résultats de tests — Aether Desktop
+
+**Date :** 2026-11-30 · Stratégie : `TEST_STRATEGY.md`. Règle : aucun test désactivé, aucun avertissement masqué.
+
+---
+
+## 1. État de référence (commit `3db8288`, build propre dans `build-audit-baseline/`)
+
+| Test | Résultat | Durée | Détail |
+| :--- | :--- | ---: | :--- |
+| `appstreamtest` | Réussi | 0,01 s | passe trivialement : aucun fichier metainfo à vérifier |
+| `tst_design_system` (Qt Quick Test) | Réussi | 0,15 s | 5 cas : modes de thème, synchronisation des réglages, mouvement réduit, instanciation de 4 contrôles, résolution d'exécutables |
+| `tst_shell_controllers` (Qt Test) | Réussi | 0,11 s | 6 cas : persistance et bornage, logo du dock, résolution d'exécutables, filtrage du modèle, script KWin, 3 parseurs |
+| **`ctest` (total)** | **3/3 — 100 %** | **0,28 s** | 0 échec |
+
+| Contrôle statique | Résultat |
+| :--- | :--- |
+| Compilation (Release, sans ccache) | 0 avertissement |
+| `ninja all_qmllint` | 1 734 avertissements, 0 erreur (n'appartient pas à la cible `all`) |
+| Linter amont QML (`qt-qml-review`) | 523 trouvailles / 31 règles, 0 erreur |
+| Linter amont C++ (`qt-cpp-review`) | 36 trouvailles / 8 règles, 0 erreur |
+| `desktop-file-validate` | 4 fichiers : 3 OK ; `aether.desktop` : faux positif sur `DesktopNames` (clé utilisée par `plasma.desktop`) |
+
+## 2. Démarrage de chaque binaire dans le compositeur isolé (non couvert par `ctest`)
+
+| Binaire | Démarré | Avertissement QML / `TypeError` sur stderr | Première image |
+| :--- | :--- | :--- | ---: |
+| `aether-wallpaper` | oui | aucun | 0,14 s |
+| `aether-dock --exclusive` | oui | aucun (hors message du portail : `app_id` vide) | 0,32 s |
+| `aether-launcher` | oui | aucun | 0,27 s |
+| `aether-control-panel` (7 pages) | oui | aucun | 0,32 s |
+| `aether-snap-layouts` | oui | aucun | — |
+| `aether-settings` (12 pages) | oui | aucun | 0,36 s |
+| `aether-store` | oui | aucun | 0,28 s |
+| `aether-gallery` | oui | aucun | 0,20 s |
+
+36 captures (sombre, clair, contraste élevé, 150 %) produites sans incident ; aucun processus résiduel après chaque passe ; session live intacte.
+
+## 3. Défauts détectés par l'outillage, non couverts par un test
+
+| Défaut | Détecté par | Test de non-régression à ajouter |
+| :--- | :--- | :--- |
+| `SettingsWindow.qml:1468` appelle une méthode inexistante | qmllint (`missing-property`) | cas Quick Test : saisir dans la recherche des Paramètres |
+| Recherche DNF sans résultat | lecture du code | test unitaire du parseur sur une sortie réelle de `dnf5` |
+| `Hidden=true` utilisateur ignoré | lecture du code | test unitaire avec deux fichiers `.desktop` de même identifiant |
+| Applications épinglées : premier jeton d'`Exec` seulement | lecture du code | test unitaire de l'analyseur `.desktop` |
+
+## 4. Résultats après correction
+
+*(à compléter au fil des corrections ; chaque ligne indique le commit, le test ajouté et le résultat.)*
+
+---
+
+## 5. Ce que la suite ne couvre pas
+
+Intégration compositeur, D-Bus, interface : aucun test automatisé n'existe à la référence ; seuls les lancements manuels en compositeur isolé (§2) les approchent. `SystemTrayBackend`, `WindowTrackerModel` et `SystemInfoHelper` (≈ 1 500 lignes) n'ont aucun test.
