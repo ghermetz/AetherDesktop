@@ -1465,7 +1465,7 @@ Window {
                     text: settingsWin.appSearch
                     onTextChanged: {
                         settingsWin.appSearch = text
-                        appModel.setSearchQuery(text)
+                        appModel.filterText = text
                     }
                 }
 
