@@ -1,6 +1,7 @@
 #include <QTest>
 #include <QFile>
 #include <QStandardPaths>
+#include <QSettings>
 #include <QRegularExpression>
 
 #include "AetherSettings.h"
@@ -140,6 +141,24 @@ private Q_SLOTS:
         QVERIFY(!re.match(QStringLiteral("tail -f /tmp/aether-launcher.log")).hasMatch());
         QVERIFY(!re.match(QStringLiteral("bash -c /opt/aether/bin/aether-launcher")).hasMatch());
         QVERIFY(!re.match(QStringLiteral("vim /home/user/shell/launcher/main.cpp")).hasMatch());
+    }
+
+    void testSettingsBoundValuesReadFromTheFile()
+    {
+        AetherSettings settings;
+        {
+            QSettings s(settings.configFilePath(), QSettings::IniFormat);
+            s.setValue(QStringLiteral("Appearance/themeMode"), 7);
+            s.setValue(QStringLiteral("Appearance/glassOpacity"), 5.0);
+            s.setValue(QStringLiteral("Dock/height"), 500);
+            s.setValue(QStringLiteral("Dock/position"), QStringLiteral("left"));
+            s.sync();
+        }
+        AetherSettings reloaded;
+        QCOMPARE(reloaded.themeMode(), 2);
+        QCOMPARE(reloaded.glassOpacity(), 1.0);
+        QCOMPARE(reloaded.dockHeight(), 84);
+        QCOMPARE(reloaded.dockPosition(), QStringLiteral("bottom"));
     }
 };
 

@@ -96,10 +96,12 @@ void AetherSettings::reload()
 {
     QSettings s(m_configPath, QSettings::IniFormat);
 
-    const int newTheme = s.value(QStringLiteral("Appearance/themeMode"), 0).toInt();
+    // Values are bounded on read as on write: aetherrc is a plain text file that anyone can edit by hand.
+    // 2 is the last Theme.Mode (HighContrast).
+    const int newTheme = qBound(0, s.value(QStringLiteral("Appearance/themeMode"), 0).toInt(), 2);
     if (m_themeMode != newTheme) { m_themeMode = newTheme; Q_EMIT themeModeChanged(); }
 
-    const double newOpacity = s.value(QStringLiteral("Appearance/glassOpacity"), 0.26).toDouble();
+    const double newOpacity = qBound(0.10, s.value(QStringLiteral("Appearance/glassOpacity"), 0.26).toDouble(), 1.0);
     if (!qFuzzyCompare(m_glassOpacity, newOpacity)) { m_glassOpacity = newOpacity; Q_EMIT glassOpacityChanged(); }
 
     const bool newEffect = s.value(QStringLiteral("Appearance/windowEffectEnabled"), true).toBool();
@@ -129,7 +131,8 @@ void AetherSettings::reload()
     const int newRadius = qBound(0, s.value(QStringLiteral("Dock/cornerRadius"), 16).toInt(), 32);
     if (m_dockCornerRadius != newRadius) { m_dockCornerRadius = newRadius; Q_EMIT dockCornerRadiusChanged(); }
 
-    const QString newPos = s.value(QStringLiteral("Dock/position"), QStringLiteral("bottom")).toString();
+    const QString rawPos = s.value(QStringLiteral("Dock/position"), QStringLiteral("bottom")).toString();
+    const QString newPos = (rawPos == QStringLiteral("top")) ? QStringLiteral("top") : QStringLiteral("bottom");
     if (m_dockPosition != newPos) { m_dockPosition = newPos; Q_EMIT dockPositionChanged(); }
 
     const QString pinnedJson = s.value(QStringLiteral("Dock/pinnedAppsJson"), QString()).toString();
