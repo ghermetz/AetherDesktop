@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Dock
+Exec=/usr/local/bin/aether-dock
+TryExec=/usr/local/bin/aether-dock
+NoDisplay=true

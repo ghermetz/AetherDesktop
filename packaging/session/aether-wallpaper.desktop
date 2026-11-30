@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Wallpaper
+Exec=/usr/local/bin/aether-wallpaper
+TryExec=/usr/local/bin/aether-wallpaper
+NoDisplay=true

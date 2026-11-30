@@ -27,6 +27,8 @@ rm -f /usr/local/share/applications/aether-launcher.desktop
 rm -f /usr/local/share/applications/aether-control-panel.desktop
 rm -f /usr/local/share/applications/aether-settings.desktop
 rm -f /usr/local/share/applications/aether-store.desktop
+rm -f /usr/local/share/applications/aether-dock.desktop
+rm -f /usr/local/share/applications/aether-wallpaper.desktop
 rm -f /usr/local/lib64/libaether_design_system.so*
 rm -f /usr/local/lib64/libaether_components.so*
 rm -f /usr/local/lib64/aether_design_systemplugin.so /usr/local/lib64/aether_componentsplugin.so

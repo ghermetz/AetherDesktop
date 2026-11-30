@@ -44,6 +44,8 @@ install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-launcher.desktop" /usr
 install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-control-panel.desktop" /usr/local/share/applications/aether-control-panel.desktop
 install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-settings.desktop" /usr/local/share/applications/aether-settings.desktop
 install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-store.desktop" /usr/local/share/applications/aether-store.desktop
+install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-dock.desktop" /usr/local/share/applications/aether-dock.desktop
+install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-wallpaper.desktop" /usr/local/share/applications/aether-wallpaper.desktop
 
 # Relabel only the files this project installs (cp -a from the home directory leaves user_home_t on the cursors).
 if command -v restorecon >/dev/null 2>&1; then
