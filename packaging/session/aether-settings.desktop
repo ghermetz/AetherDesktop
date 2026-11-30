@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Settings
+Name[fr]=Paramètres Aether
+Comment=Appearance, dock, displays, network, sound and session
+Comment[fr]=Apparence, dock, écrans, réseau, son et session
+Exec=/usr/local/bin/aether-settings
+TryExec=/usr/local/bin/aether-settings
+Categories=Settings;DesktopSettings;

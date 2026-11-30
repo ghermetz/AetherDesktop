@@ -21,12 +21,24 @@ rm -f /usr/local/bin/aether-snap-layouts
 rm -f /usr/local/bin/aether-wallpaper
 rm -f /usr/local/bin/aether-store
 rm -f /usr/local/bin/aether-settings
+rm -f /usr/local/bin/aether-store
 rm -f /usr/local/share/applications/aether-snap-layouts.desktop
 rm -f /usr/local/share/applications/aether-launcher.desktop
 rm -f /usr/local/share/applications/aether-control-panel.desktop
+rm -f /usr/local/share/applications/aether-settings.desktop
+rm -f /usr/local/share/applications/aether-store.desktop
 rm -f /usr/local/lib64/libaether_design_system.so*
 rm -f /usr/local/lib64/libaether_components.so*
+rm -f /usr/local/lib64/aether_design_systemplugin.so /usr/local/lib64/aether_componentsplugin.so
 rm -rf /usr/local/lib64/qml/Aether
 rm -rf /usr/local/share/aether
+rm -f /usr/local/lib/systemd/user/aether-session.target
+rm -rf /usr/local/share/icons/Aether-Glass /usr/local/share/icons/Aether-Aurora /usr/local/share/icons/Aether-Minimal /usr/local/share/icons/Aether-Crystal /usr/local/share/icons/Aether-DarkGlass
+
+# Let systemd forget the removed unit and refresh the icon caches.
+systemctl daemon-reload 2>/dev/null || true
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f /usr/local/share/icons >/dev/null 2>&1 || true
+fi
 
 echo "Rollback terminé. Seule la session KDE Plasma reste présente."

@@ -42,9 +42,16 @@ done
 install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-snap-layouts.desktop" /usr/local/share/applications/aether-snap-layouts.desktop
 install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-launcher.desktop" /usr/local/share/applications/aether-launcher.desktop
 install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-control-panel.desktop" /usr/local/share/applications/aether-control-panel.desktop
+install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-settings.desktop" /usr/local/share/applications/aether-settings.desktop
+install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-store.desktop" /usr/local/share/applications/aether-store.desktop
 
+# Relabel only the files this project installs (cp -a from the home directory leaves user_home_t on the cursors).
 if command -v restorecon >/dev/null 2>&1; then
-    restorecon -Rv /usr/local/bin/ /usr/local/lib64/ /usr/share/wayland-sessions/aether.desktop >/dev/null || true
+    restorecon -Rv /usr/local/bin/aether-* /usr/local/bin/startaether-wayland \
+        /usr/local/lib64/libaether_*.so* /usr/local/lib64/aether_*plugin.so /usr/local/lib64/qml/Aether \
+        /usr/local/lib/systemd/user/aether-session.target /usr/local/share/aether \
+        /usr/local/share/applications/aether-*.desktop /usr/local/share/icons/Aether-* \
+        /usr/share/wayland-sessions/aether.desktop >/dev/null || true
 fi
 
 echo ""
