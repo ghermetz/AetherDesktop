@@ -44,7 +44,15 @@ fi
 RELOAD_FLAG="${XDG_RUNTIME_DIR:-/tmp}/aether-reload-${UID}"
 rm -f "${RELOAD_FLAG}"
 
+# Crash recovery restarts the dock with a growing delay (0.5, 1, 2, 4, 8 s, then every 8 s), so that a
+# dock that cannot start neither spins at 2 Hz nor fails without leaving a trace in the journal.
+# The delay resets once the dock has stayed up for STABLE_AFTER seconds.
+RESTART_DELAY=0.5
+MAX_RESTART_DELAY=8
+STABLE_AFTER=30
+
 while true; do
+    STARTED_AT=$(date +%s)
     # Start Aether Wallpaper on all screens (LayerBackground)
     /usr/local/bin/aether-wallpaper &
     WALLPAPER_PID=$!
@@ -57,11 +65,19 @@ while true; do
 
     if [[ -f "${RELOAD_FLAG}" ]]; then
         rm -f "${RELOAD_FLAG}"
+        RESTART_DELAY=0.5
         continue
     fi
     # Auto-recover if aether-dock crashed (non-zero exit code other than SIGTERM=143)
     if [[ "${DOCK_RC}" -ne 0 && "${DOCK_RC}" -ne 143 ]]; then
-        sleep 0.5
+        UPTIME=$(( $(date +%s) - STARTED_AT ))
+        if (( UPTIME < STABLE_AFTER )); then
+            echo "aether-session-init: aether-dock s'est arrêté (code ${DOCK_RC}) après ${UPTIME} s, relance dans ${RESTART_DELAY} s" >&2
+            sleep "${RESTART_DELAY}"
+            RESTART_DELAY=$(awk -v d="${RESTART_DELAY}" -v m="${MAX_RESTART_DELAY}" 'BEGIN { d *= 2; if (d > m) d = m; printf "%g", d }')
+        else
+            RESTART_DELAY=0.5
+        fi
         continue
     fi
     break
