@@ -1,6 +1,7 @@
 #include <QTest>
 #include <QFile>
 #include <QStandardPaths>
+#include <QRegularExpression>
 
 #include "AetherSettings.h"
 #include "AppLauncher.h"
@@ -127,6 +128,18 @@ private Q_SLOTS:
             QStringLiteral("Name   Version  Rev  Tracking  Publisher  Notes\nfirefox  134.0  5500  latest/stable  mozilla  -\n"));
         QCOMPARE(snap.size(), 1);
         QCOMPARE(snap.first().toMap().value(QStringLiteral("source")).toString(), QStringLiteral("Snap"));
+    }
+
+    void testUtilityProcessPatternMatchesOnlyTheUtility()
+    {
+        const QRegularExpression re(DockController::utilityProcessPattern(QStringLiteral("/opt/aether/bin/aether-launcher")));
+        QVERIFY(re.isValid());
+        QVERIFY(re.match(QStringLiteral("/opt/aether/bin/aether-launcher")).hasMatch());
+        QVERIFY(re.match(QStringLiteral("/opt/aether/bin/aether-launcher --page=2")).hasMatch());
+        QVERIFY(!re.match(QStringLiteral("/opt/aether/bin/aether-launcher-helper")).hasMatch());
+        QVERIFY(!re.match(QStringLiteral("tail -f /tmp/aether-launcher.log")).hasMatch());
+        QVERIFY(!re.match(QStringLiteral("bash -c /opt/aether/bin/aether-launcher")).hasMatch());
+        QVERIFY(!re.match(QStringLiteral("vim /home/user/shell/launcher/main.cpp")).hasMatch());
     }
 };
 

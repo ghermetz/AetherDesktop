@@ -1,3 +1,4 @@
+#include <QRegularExpression>
 #include "DockController.h"
 
 #include <LayerShellQt/Window>
@@ -187,6 +188,12 @@ void DockController::applyLayerShell()
     }
 }
 
+QString DockController::utilityProcessPattern(const QString &executablePath)
+{
+    // POSIX class instead of "\s": the pattern is evaluated by pgrep/pkill (ERE), not by PCRE.
+    return QStringLiteral("^") + QRegularExpression::escape(executablePath) + QStringLiteral("($|[[:space:]])");
+}
+
 void DockController::toggleUtilityProcess(const QString &binaryName, const QStringList &args)
 {
     const QString binDir = QCoreApplication::applicationDirPath();
@@ -195,7 +202,9 @@ void DockController::toggleUtilityProcess(const QString &binaryName, const QStri
         return;
     }
 
-    const QString pattern = QStringLiteral("/") + binaryName;
+    // `pgrep -f` matches whole command lines: anchor to the exact executable path so that
+    // unrelated processes that merely mention the name are never signalled.
+    const QString pattern = utilityProcessPattern(exePath);
     QProcess pgrep;
     pgrep.start(QStringLiteral("pgrep"), {QStringLiteral("-f"), pattern});
     if (pgrep.waitForFinished(300) && pgrep.exitCode() == 0) {

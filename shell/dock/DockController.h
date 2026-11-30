@@ -67,6 +67,7 @@ public:
     Q_INVOKABLE void previousDesktop();
     Q_INVOKABLE void toggleShowDesktop();
     Q_INVOKABLE QStringList runningAppIds(const QVariantList &pinnedApps) const;
+    static QString utilityProcessPattern(const QString &executablePath);
     Q_INVOKABLE void positionPreviewWindow(QWindow *win, int iconCenterXInDock, int previewWidth, int edgeMargin, bool dockAtTop);
 
 public Q_SLOTS:
