@@ -45,6 +45,33 @@ QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 ./build/bin/aether-launcher
 ## Security Considerations
 - Ensure password/PIN fields use `TextInput.Password` and disable predictive input/logging.
 
+## Aether Accessibility Additions (2026-11-30)
+
+Verified state: outside `libraries/components`, `Accessible.*` appears only in
+`shell/dock/DockWindow.qml` (4×); the launcher has 5 bare `MouseArea`s with none; the
+dock and the panel use `KeyboardInteractivityNone`, so they can never take keyboard focus.
+
+- **A custom clickable item needs three things**: `Accessible.role` +
+  `Accessible.name`, `activeFocusOnTab: true` (or explicit focus handling), and
+  `Keys.onPressed` for Enter/Space/Escape. A `MouseArea` alone is invisible to
+  keyboards and screen readers.
+- **List items act like buttons** for assistive technology: `Accessible.role:
+  Accessible.ListItem`, `Accessible.name` = visible label, activation on Enter.
+- **Keyboard interactivity**: a surface the user must operate with a keyboard uses
+  `LayerShellQt::Window::KeyboardInteractivityOnDemand`.
+- **Screen reader on this host**: `orca` is installed; run the binary with
+  `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1` in a nested compositor and check that names are
+  announced. `accerciser` is not installed.
+- **Never hard-code a locale**: no `Qt.locale("fr_FR")` (present in
+  `shell/panel/PanelWindow.qml`), no `LANG` forced by session scripts.
+- **Contrast is computed, not guessed** (WCAG relative luminance). Measured on the
+  current tokens: white on dark `accentPrimary #3B82F6` = **3.68:1**, on
+  `accentHover #60A5FA` = **2.54:1** (the hovered Primary button), on
+  `statusSuccess #22C55E` = 2.28:1, `statusWarning #F59E0B` = 2.15:1 — all below
+  4.5:1 for 13 px text. Body text is fine (17.1:1 / 8.0:1 dark, 16.4:1 / 6.3:1 light).
+  Use dark text on light accents, or a darker accent under white text.
+- **Scale test**: `QT_SCALE_FACTOR=1.5` and `2` in a nested `kwin_wayland`.
+
 ## References
 - Qt Accessibility Docs: https://doc.qt.io/qt-6/accessible.html
 - WCAG 2.1 Guidelines: https://www.w3.org/WAI/WCAG21/quickref/

@@ -49,7 +49,33 @@ cargo fmt --check
 - Run services unprivileged in the user systemd session (`systemd --user`).
 - Validate all paths and D-Bus inputs; avoid shell command spawning (`std::process::Command`) when native crates or `sysfs`/`netlink`/`zbus` APIs exist.
 
+## Performance & Reliability Additions (2026-11-30)
+
+- **State of the repository**: no Rust code exists yet (`services/*` contain only
+  `.gitkeep`; no `Cargo.toml`). `ARCHITECTURE.md` (ADR-002) describes four planned
+  daemons; system integration is currently implemented in C++ (`SystemTrayBackend`,
+  `SystemInfoHelper`, `StoreBackend`). When a service is created it must replace a
+  named C++ owner — never duplicate it.
+- **Toolchain on this host**: `rustc`/`cargo` 1.99.1 and `rustfmt` work. `cargo clippy`
+  does **not**: `cargo-clippy` is not installed for the default toolchain
+  (`rustup component add clippy` — needs user approval). Not installed: `cargo-audit`,
+  `cargo-deny`, `cargo-flamegraph`.
+- **Allocations**: reuse buffers (`String::clear()` + `read_to_string`), `Cow<'_, str>`
+  for borrowed-or-owned returns, `Arc<str>` for shared immutable names, no `clone()` in
+  polling loops, no extra dependency unless a measurement justifies it.
+- **Panics**: `unwrap()`/`expect()` are forbidden outside tests. A daemon keeps
+  unwinding and wraps its service loop in `std::panic::catch_unwind` so one bad
+  message cannot kill it; `panic = "abort"` only with `Restart=on-failure`.
+- **Async hygiene**: no blocking call inside a task (sync I/O of unknown size,
+  `std::thread::sleep`); `/proc` and `sysfs` reads go through
+  `tokio::task::spawn_blocking`; every future gets `tokio::time::timeout`.
+- **Service lifecycle**: `sd_notify` readiness, `SIGTERM` → graceful stop, backoff on
+  D-Bus reconnection (never a tight retry loop), structured logs via `tracing`.
+- **Validation**: `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test`, a D-Bus integration test under `dbus-run-session`, RSS check through
+  `/proc/<pid>/smaps_rollup` (roadmap target: < 20 MB per service).
+
 ## References
 - Rust Reference: https://doc.rust-lang.org/
-- `zbus` Documentation: https://dbus2.github.io/zbus/
+- `zbus` Documentation: https://docs.rs/zbus/latest/zbus/ (repository: https://github.com/dbus2/zbus)
 - Tokio Async Runtime: https://tokio.rs/

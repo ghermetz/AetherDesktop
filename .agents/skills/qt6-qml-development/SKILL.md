@@ -51,6 +51,28 @@ cmake --build build
 - Never pass untrusted user strings into `Qt.createQmlObject()` or `eval()`.
 - Validate all file URLs and external inputs in C++ before exposing to QML.
 
+## Aether Additions (2026-11-30)
+
+- General QML rules are owned by the upstream `qt-qml` skill (installed in
+  `.agents/skills/`); use `qt-qml-review` for a deterministic audit. This file only
+  keeps Aether-specific conventions.
+- **Lint the way the build does**: `ninja -C build-audit-<name> all_qmllint` resolves
+  same-module C++ types and `.qmltypes`; a bare `qmllint-qt6` run adds false
+  `[import]` warnings. Baseline: 1 734 warnings (1 386 unqualified access).
+- **Context properties are lint noise and a typing hole**: `initialReserveSpace`,
+  `initialFullWidth`, `initialUseDistroLogo`, `initialPanelPage`,
+  `initialSettingsPage` are injected with `setContextProperty()`. Replace them with a
+  `QML_ELEMENT` start-up object when you touch those files.
+- **No Qt Quick Controls style is configured**: `Controls.Slider`, `Popup`, `Menu`,
+  `ToolTip`, `ScrollView` render in the Basic style. Do not add raw `Controls.*`
+  types; use or create an `Aether*` component (`design-system-engineering`).
+- **Where QML is loaded from**: every `main.cpp` prepends the build-time path
+  `AETHER_QML_IMPORT_DIR` (`<build>/qml`). The live session therefore loads QML from
+  the developer's `build/qml`; never build into `build/` while iterating.
+- Calling a non-`Q_INVOKABLE` C++ method from QML raises a run-time `TypeError`
+  (`apps/control-center/SettingsWindow.qml:1468` calls `setSearchQuery()`, which does
+  not exist on `DesktopAppModel`).
+
 ## References
 - Qt 6 Documentation: https://doc.qt.io/qt-6/
 - Qt Quick & QML Modules: https://doc.qt.io/qt-6/qt-add-qml-module.html

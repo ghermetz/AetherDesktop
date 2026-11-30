@@ -52,5 +52,5 @@ dbus-monitor --session "interface='org.freedesktop.Notifications'"
 
 ## References
 - D-Bus Specification: https://dbus.freedesktop.org/doc/dbus-specification.html
-- `zbus` Book: https://dbus2.github.io/zbus/
+- `zbus` Documentation: https://docs.rs/zbus/latest/zbus/ (repository: https://github.com/dbus2/zbus)
 - `sdbus-cpp`: https://github.com/Kistler-Group/sdbus-cpp

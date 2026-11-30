@@ -44,6 +44,47 @@ valgrind --leak-check=full --show-leak-kinds=all ./build/bin/aether-test
 ## Security Considerations
 - Strip debug/profiling environment variables (`QSG_RENDER_TIMING`, `WAYLAND_DEBUG`) in production session units.
 
+## Aether Measurement Protocol (2026-11-30, verified on this host)
+
+Tools present: `perf`, `sysprof`, `valgrind`, `strace`, `gdb`, `qmlprofiler-qt6`,
+`mangohud`, `orca`. Absent (install only with user approval): `heaptrack`,
+`clang-tidy`, `cargo-flamegraph`, `radeontop`, `renderdoc`.
+
+| Dimension | Command | What to read |
+|:---|:---|:---|
+| Idle CPU | `top -b -n 4 -d 3 -p <pid>` (drop sample 1: lifetime average) | instantaneous %CPU of samples 2–4 |
+| RAM | `awk '/^Pss:/{print $2}' /proc/<pid>/smaps_rollup` | PSS in KiB; RSS overstates (dock: RSS 301 MB vs PSS 184 MB) |
+| CPU hotspots | `perf record -g -p <pid> -- sleep 20 && perf report --no-children` | top symbols |
+| Heap growth | `valgrind --tool=massif <binary>` (slow — short scenarios) | allocation sites |
+| QML | upstream `qt-qml-profiler` skill (`qmlprofiler-qt6`) | binding and JS hotspots |
+| Frames | `QSG_INFO=1 QSG_RENDER_TIMING=1 <binary>` | RHI backend; sync/render/swap ms; idle = no output |
+| Broken bindings | `QT_LOGGING_RULES="qt.qml.binding.removal.info=true" <binary>` | every imperative assignment that destroyed a binding |
+| Startup | `strace -c -f -o /tmp/aether.strace <binary>` | syscalls and file reads before first paint |
+| GPU | `cat /sys/class/drm/card*/device/gpu_busy_percent` | % busy, idle vs animating |
+
+Run shell binaries only in a nested `kwin_wayland` (`software-quality-testing`).
+
+### Baseline (commit `3db8288`, live session)
+
+- `aether-dock --exclusive`: PSS 184 MB, RSS 301 MB, 63 threads, idle CPU 0.0–0.3 %.
+- `aether-wallpaper`: PSS 44 MB, RSS 135 MB, 26 threads, idle CPU 0.0 %.
+- `kwin_wayland`: 6.6–8.6 % CPU while idle.
+- The dock process owns notifications, the tray, `org.aether.Shell` and the taskbar.
+
+### Known hotspots (verified in code)
+
+- Dock: `Timer` 5000 ms → `trayBackend.refreshNetwork()` spawns a subprocess every
+  5 s per screen instead of subscribing to NetworkManager `PropertiesChanged`.
+- Dock, panel, control panel: 1000 ms clock timers for an `HH:mm` string.
+- `ThemeIconProvider` is a **pixmap** provider: `QIcon::fromTheme` and
+  `QFileInfo::exists` run on the GUI thread for every icon request.
+- Five `Image`s without `sourceSize`, including the wallpaper
+  (`shell/workspace/WallpaperWindow.qml:64`).
+- One full `DockWindow` (models, D-Bus, subprocesses) is instantiated per `QScreen`.
+- `AetherSettings::saveValue()` rewrites `aetherrc` on every setter call.
+
+Record before/after numbers for every optimization in `docs/performance/`.
+
 ## References
 - Qt Performance Considerations: https://doc.qt.io/qt-6/qtquick-performance.html
 - Valgrind Manual: https://valgrind.org/docs/manual/manual.html

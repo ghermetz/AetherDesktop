@@ -46,6 +46,33 @@ mock -r fedora-45-x86_64 --rebuild path/to/aether-desktop-*.src.rpm
 - Never run `rpmbuild` as `root`; always build as an unprivileged user in `~/rpmbuild`.
 - Verify `%files` permissions (no world-writable files or unnecessary SUID binaries).
 
+## Aether Packaging Facts (2026-11-30)
+
+- **Nothing is packaged yet**: `packaging/rpm/` is empty. The session is deployed by
+  `scripts/install-aether-session.sh` with `cmake --install --prefix /usr/local`,
+  outside RPM's control (no upgrade, no dependency tracking, manual uninstall).
+- **Installed binaries cannot run without the build tree**: every `main.cpp` prepends
+  the build-time path `AETHER_QML_IMPORT_DIR`, and only `Aether.Components` and
+  `Aether.DesignSystem` are installed under `/usr/local/lib64/qml`. An RPM build would
+  bake the buildroot path into the binaries. Fix before writing a `.spec`: resolve the
+  import path relative to the executable, or embed QML through `qt_add_qml_module`
+  resources (upstream `qt-cmake-project`, `references/qml-integration.md`).
+- **File set a package must own**: 8 binaries in `%{_bindir}`; `libaether_design_system.so`
+  and `libaether_components.so` in `%{_libdir}`; QML modules in `%{_libdir}/qml/Aether`;
+  `aether.desktop` in `%{_datadir}/wayland-sessions`; `aether-session.target` in
+  `%{_userunitdir}`; three `.desktop` files in `%{_datadir}/applications`; default
+  config in `%{_datadir}/aether/xdg`; five cursor themes in `%{_datadir}/icons`.
+- **Session desktop file**: `DesktopNames=Aether;KDE`, `Exec=` through
+  `/usr/libexec/plasma-dbus-run-session-if-needed`, with `TryExec`. Add `Icon=`.
+- **Install/uninstall parity**: the uninstall script does not remove
+  `aether-session.target`, the cursor themes or the `aether_*plugin.so` copies. Drive
+  the `/usr/local` uninstall from `install_manifest.txt`; in RPM, `%files` owns this.
+- **The install script writes one file under `/usr/share`** (the Wayland session entry)
+  and runs `restorecon -R` over all of `/usr/local/bin` and `/usr/local/lib64`;
+  prefer `restorecon` on the installed files only.
+- `mock` is not installed on this host; `rpmbuild` and `rpmlint` are. Never run
+  `rpmbuild` as root.
+
 ## References
 - Fedora Packaging Guidelines: https://docs.fedoraproject.org/en-US/packaging-guidelines/
 - Fedora CMake Guidelines: https://docs.fedoraproject.org/en-US/packaging-guidelines/CMake/

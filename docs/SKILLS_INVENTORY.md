@@ -1,5 +1,8 @@
 # Inventaire des Skills Antigravity — Aether Desktop
 
+> [!IMPORTANT]
+> Inventaire historique (2026-11-29). L'inventaire de référence est désormais [`docs/audit/SKILLS_INVENTORY.md`](audit/SKILLS_INVENTORY.md) : 26 skills (8 installés depuis le dépôt officiel Qt, 6 créés, 12 réutilisés). La note ci-dessous sur l'absence de skill officiel tiers est obsolète : le dépôt `TheQtCompanyRnD/agent-skills` existe et a été vérifié.
+
 **Date de vérification :** 2026-11-29  
 **Emplacement :** `.agents/skills/<nom>/SKILL.md`  
 **Système de découverte :** Conforme à la spécification Antigravity (`.agents/skills/` à la racine du workspace, frontmatter YAML `name` + `description`).
