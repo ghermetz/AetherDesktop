@@ -53,6 +53,12 @@ public:
     static QVariantList parseSnapUpdates(const QString &output);
     static QVariantList parseFlatpakSearch(const QString &output);
 
+    // Checks for the two free-text fields of the "Dépôts" page. Both values end up in argv, one of them
+    // in a command run as root (pkexec dnf copr enable): a leading "-" would be read as an option.
+    static bool isValidFlatpakRemoteName(const QString &name);
+    static bool isValidRepoUrl(const QString &url);
+    static bool isValidCoprSlug(const QString &slug);
+
 Q_SIGNALS:
     void busyChanged();
     void statusMessageChanged();

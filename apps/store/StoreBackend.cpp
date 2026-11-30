@@ -2,6 +2,7 @@
 
 #include <QProcess>
 #include <QRegularExpression>
+#include <QUrl>
 #include <QStandardPaths>
 #include <QVariantMap>
 
@@ -371,7 +372,12 @@ void StoreBackend::updateAll()
 
 void StoreBackend::addFlatpakRemote(const QString &name, const QString &url)
 {
-    if (name.trimmed().isEmpty() || url.trimmed().isEmpty() || !m_hasFlatpak) return;
+    if (!m_hasFlatpak) return;
+    if (!isValidFlatpakRemoteName(name) || !isValidRepoUrl(url)) {
+        m_statusMessage = tr("Nom ou adresse de dépôt invalide.");
+        Q_EMIT statusMessageChanged();
+        return;
+    }
     setBusy(true, tr("Ajout du dépôt Flatpak %1...").arg(name));
     runCommandAsync(QStringLiteral("flatpak"),
                     {QStringLiteral("remote-add"), QStringLiteral("--if-not-exists"), name.trimmed(), url.trimmed()},
@@ -386,7 +392,12 @@ void StoreBackend::addFlatpakRemote(const QString &name, const QString &url)
 
 void StoreBackend::enableCoprRepo(const QString &coprSlug)
 {
-    if (coprSlug.trimmed().isEmpty() || !m_hasDnf) return;
+    if (!m_hasDnf) return;
+    if (!isValidCoprSlug(coprSlug)) {
+        m_statusMessage = tr("Identifiant Copr invalide (attendu : propriétaire/projet).");
+        Q_EMIT statusMessageChanged();
+        return;
+    }
     setBusy(true, tr("Activation du dépôt Copr %1...").arg(coprSlug));
     runCommandAsync(QStringLiteral("pkexec"),
                     {QStringLiteral("dnf"), QStringLiteral("copr"), QStringLiteral("enable"), QStringLiteral("-y"), coprSlug.trimmed()},
@@ -397,6 +408,26 @@ void StoreBackend::enableCoprRepo(const QString &coprSlug)
         Q_EMIT statusMessageChanged();
         refreshRepos();
     });
+}
+
+bool StoreBackend::isValidFlatpakRemoteName(const QString &name)
+{
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"));
+    return re.match(name.trimmed()).hasMatch();
+}
+
+bool StoreBackend::isValidRepoUrl(const QString &url)
+{
+    const QUrl parsed(url.trimmed());
+    return parsed.isValid() && !parsed.host().isEmpty() && parsed.userInfo().isEmpty()
+        && (parsed.scheme() == QStringLiteral("https") || parsed.scheme() == QStringLiteral("http"));
+}
+
+bool StoreBackend::isValidCoprSlug(const QString &slug)
+{
+    // owner/project, optionally with sub-groups: group/owner/project
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*$"));
+    return re.match(slug.trimmed()).hasMatch();
 }
 
 QVariantList StoreBackend::parseDnfUpdates(const QString &output)

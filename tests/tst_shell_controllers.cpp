@@ -160,6 +160,24 @@ private Q_SLOTS:
         QCOMPARE(reloaded.dockHeight(), 84);
         QCOMPARE(reloaded.dockPosition(), QStringLiteral("bottom"));
     }
+
+    void testStoreBackendValidatesRepositoryInput()
+    {
+        QVERIFY(StoreBackend::isValidFlatpakRemoteName(QStringLiteral("flathub")));
+        QVERIFY(StoreBackend::isValidFlatpakRemoteName(QStringLiteral("fedora-west_2")));
+        QVERIFY(!StoreBackend::isValidFlatpakRemoteName(QStringLiteral("--user")));
+        QVERIFY(!StoreBackend::isValidFlatpakRemoteName(QStringLiteral("two words")));
+        QVERIFY(!StoreBackend::isValidFlatpakRemoteName(QStringLiteral("   ")));
+        QVERIFY(StoreBackend::isValidRepoUrl(QStringLiteral("https://dl.flathub.org/repo/")));
+        QVERIFY(StoreBackend::isValidRepoUrl(QStringLiteral("http://example.org/repo")));
+        QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("file:///etc")));
+        QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("--disable-repo=https://example.org")));
+        QVERIFY(!StoreBackend::isValidRepoUrl(QStringLiteral("https://user:secret@example.org/repo")));
+        QVERIFY(StoreBackend::isValidCoprSlug(QStringLiteral("atim/starship")));
+        QVERIFY(StoreBackend::isValidCoprSlug(QStringLiteral("group/sub/app.rpms")));
+        QVERIFY(!StoreBackend::isValidCoprSlug(QStringLiteral("--enablerepo=*")));
+        QVERIFY(!StoreBackend::isValidCoprSlug(QStringLiteral("owner")));
+    }
 };
 
 QTEST_MAIN(TestShellControllers)
