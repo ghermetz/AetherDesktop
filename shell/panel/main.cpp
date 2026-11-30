@@ -7,6 +7,9 @@ int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("aether-panel"));
+    // Lets Wayland report a real app_id: KWin and the portals can then associate the window
+    // with its .desktop file (icon in switchers, window rules, portal registration).
+    app.setDesktopFileName(QStringLiteral("aether-panel"));
     app.setOrganizationName(QStringLiteral("AetherDesktop"));
 
     const bool reserveSpace = app.arguments().contains(QStringLiteral("--exclusive"));
