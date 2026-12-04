@@ -41,9 +41,10 @@
 
 | # | Limite | Action | État |
 | :-: | :--- | :--- | :--- |
-| I18 | A13 | Réécrire `ARCHITECTURE.md` à partir de `ARCHITECTURE_BASELINE.md` ; amender ADR-001 et ADR-002 ; consigner ADR-004 à 006 | *proposé* |
-| I19 | F6–F8 | Aligner `docs/DESIGN_SYSTEM.md` sur `docs/design/DESIGN_SYSTEM.md` ; mettre à jour `DEPENDENCIES.md`, `TESTING_STRATEGY.md`, `CHANGELOG.md` ; ajouter une `LICENSE` | *décision* (licence) |
+| I18 | A13 | Réécrire `ARCHITECTURE.md` à partir de `ARCHITECTURE_BASELINE.md` ; amender ADR-001 et ADR-002 ; consigner ADR-003 à 007 | **réalisé** (04/12) |
+| I19 | F6–F8 | Aligner `docs/DESIGN_SYSTEM.md` sur `docs/design/DESIGN_SYSTEM.md` ; mettre à jour `DEPENDENCIES.md`, `TESTING_STRATEGY.md`, `CHANGELOG.md` ; ajouter une `LICENSE` | *partiel* : `CHANGELOG.md` à jour, nouvelle référence de design system et nouvelle stratégie de tests écrites ; anciens documents et `DEPENDENCIES.md` à aligner ; licence : *décision* |
 | I20 | A12 | Carte des répertoires dans le README (quel répertoire est quoi) ; sort d'`aether-panel` | *décision* |
+| I21 | S5, T04 (suite), R3 (suite), R13 | Hôte `StatusNotifierItem` du dock (ajouté après l'audit) : lecture asynchrone des propriétés des éléments, résultat de `registerService` journalisé, borne au nombre d'éléments, rafraîchissement limité à l'élément changé | *proposé* |
 
 ## 5. Décisions à prendre par l'utilisateur
 

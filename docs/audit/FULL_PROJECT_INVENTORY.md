@@ -6,6 +6,8 @@
 **Contexte :** la session Aether elle-même est en cours d'exécution sur ce poste (voir §9).
 
 > Chaque chiffre de ce document a été obtenu par une commande ou par lecture du code. Les points qui restent à vérifier sont explicitement marqués **À VÉRIFIER**.
+>
+> **Mise à jour du 2026-12-04.** L'inventaire décrit `3db8288`. Depuis : 15 commits de correction (30/11, `REFACTORING_REPORT.md`), puis `62d6f0e` (zone de notification dans le dock, installation autonome) et `0b56749`. Les totaux de lignes et de fichiers ont changé : voir `POST_AUDIT_REVIEW.md`.
 
 ---
 

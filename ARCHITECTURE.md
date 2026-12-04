@@ -1,35 +1,80 @@
-# Architecture Technique — Aether Desktop
+# Architecture technique — Aether Desktop
 
-## 1. Principes Directeurs
+**Ce document décrit le code tel qu'il existe** (vérifié le 2026-12-04 sur `audit/professionalization`, commit `0b56749`). L'évaluation de cette architecture et les chantiers proposés sont dans `docs/architecture/` (`ARCHITECTURE_REVIEW.md`, `ARCHITECTURE_IMPROVEMENTS.md`) ; l'état de référence mesuré est dans `docs/audit/ARCHITECTURE_BASELINE.md`.
 
-Aether Desktop est un environnement de bureau Wayland-native modulaire, indépendant de KDE Plasma (tout en s'appuyant sur des briques éprouvées comme `KWin`, `layer-shell-qt` et certains `KDE Frameworks 6` sélectionnés).
+> La version précédente de ce fichier décrivait quatre démons Rust, `libraries/dbus` rempli de ponts D-Bus et un binaire `aether-notifications`. Rien de tout cela n'existe dans le dépôt : voir §5 (ADR-001, ADR-002).
 
-### Séparation en 3 couches
-1. **Couche Présentation (`shell/`, `apps/`, `libraries/design-system`, `libraries/components`)**
-   - **Technologies :** Qt 6.11+, Qt Quick / QML, Qt Shader Tools, `layer-shell-qt` (`zwlr_layer_shell_v1`).
-   - **C++20 :** Modèles de données (`QAbstractListModel`), intégration Wayland (`KWayland` / `plasma-window-management`), ponts D-Bus (`libraries/dbus`).
-2. **Couche Services (`services/`)**
-   - **Technologies :** Rust (`tokio`, `zbus`, `serde`, `tracing`) exécutés en tant que services utilisateur (`systemd --user`).
-   - **Responsabilités :**
-     - `settings` (`org.aetherdesktop.Settings`) : thème, préférences, schémas de configuration.
-     - `system-info` (`org.aetherdesktop.SystemInfo`) : télémétrie CPU, RAM, GPU AMD (`sysfs`/`drm`), capteurs.
-     - `network` (`org.aetherdesktop.Network`) : façade simplifiée sur `org.freedesktop.NetworkManager`.
-     - `device-manager` (`org.aetherdesktop.DeviceManager`) : façade sur `UDisks2`, `UPower`, `PipeWire`/`WirePlumber`.
-3. **Couche Système & Compositeur**
-   - **Compositeur :** `kwin_wayland` (6.8.3+) pour la gestion des fenêtres, le rendu GPU AMD (`radeonsi`/ACO) et les protocoles Wayland (`zwlr_layer_shell_v1`, `wp_fractional_scale_manager_v1`, `ext_background_effect_manager_v1`).
-   - **Daemons Linux :** `NetworkManager`, `PipeWire`, `WirePlumber`, `UDisks2`, `UPower`, `systemd-logind`, `xdg-desktop-portal`.
+## 1. Principes directeurs
 
----
+- **Shell Wayland natif, sans fork de compositeur.** Les surfaces du shell sont des fenêtres `layer-shell` (`layer-shell-qt`) affichées par `kwin_wayland`.
+- **Multi-processus.** Un binaire par composant, deux bibliothèques partagées ; l'arrêt d'un composant n'entraîne pas celui des applications.
+- **Indépendant de Plasma, compatible avec Plasma.** Pas de `plasmashell` ; aucune écriture dans les fichiers utilisateur de Plasma ; installation dans `/usr/local`, defaults du compositeur injectés par `XDG_CONFIG_DIRS`.
+- **Intégration système en C++ dans les processus d'interface** : D-Bus (session et système) et outils en ligne de commande.
 
-## 2. Communication Inter-Processus (IPC)
+### Couches
 
-- **UI <-> Services :** Exclusivement via **D-Bus** (bus de session `org.aetherdesktop.*`) avec appels asynchrones et signaux `PropertiesChanged`.
-- **Shell <-> Compositeur :** Protocoles Wayland standards (`zwlr_layer_shell_v1` pour dock/panel/notifications, `org_kde_plasma_window_management` pour le suivi des fenêtres).
+| Couche | Emplacement | Contenu |
+| :--- | :--- | :--- |
+| Présentation | `shell/*`, `apps/*` | un module QML et un `main.cpp` par exécutable, contrôleurs C++ (`DockController`, `SnapController`, `SystemInfoHelper`, `StoreBackend`) |
+| Bibliothèques partagées | `libraries/design-system` (`Aether.DesignSystem`), `libraries/components` (`Aether.Components`) | tokens et `AetherSettings` ; composants QML, `DesktopAppModel`, `AppLauncher`, `SystemTrayBackend`, `ThemeIconProvider`, `GlassBlur` |
+| Compositeur et services | hors dépôt | `kwin_wayland` 6.8, Xwayland, NetworkManager, BlueZ, PipeWire / WirePlumber, UPower, logind, xdg-desktop-portal, lecteurs MPRIS |
 
----
+## 2. Processus
 
-## 3. Décisions Architecturales (ADR)
+| Binaire | Rôle | Cycle de vie |
+| :--- | :--- | :--- |
+| `aether-dock` | barre des tâches et dock ; zone système ; zone de notification (`StatusNotifierItem`) ; démon de notifications ; service `org.aether.Shell` | persistant, un par écran ; relancé par la session avec un délai croissant (0,5 s → 8 s) |
+| `aether-launcher` | menu des applications | à la demande (`Super`, `org.aether.Shell.toggleLauncher()`) ; se ferme à la perte d'activation |
+| `aether-control-panel` | panneau latéral : réseau, Bluetooth, son, média, calendrier, notifications, session | à la demande (`Super+I`) |
+| `aether-snap-layouts` | choix d'une disposition de fenêtres | à la demande (`Super+Z`) |
+| `aether-settings` | application Paramètres (12 pages) | à la demande (fenêtre normale) |
+| `aether-store` | logithèque (RPM, Flatpak, Snap, COPR) | à la demande (fenêtre normale) |
+| `aether-wallpaper` | fond d'écran (couche `background`) | persistant, un par écran |
+| `aether-panel` | barre supérieure | construit et installé, **non démarré par la session** |
+| `aether-gallery` | galerie du design system | construit avec `BUILD_TESTING` seulement |
 
-- **ADR-001 (Shell multi-processus) :** `aether-panel`, `aether-dock`, `aether-launcher` et `aether-notifications` sont des binaires distincts. Un crash d'un composant n'entraîne pas la chute du bureau entier, et chaque composant peut être testé isolément sur la session Plasma actuelle.
-- **ADR-002 (Rust pour les daemons) :** Les services d'arrière-plan sont écrits en Rust (`zbus` + `tokio`) pour garantir la sûreté mémoire, une faible empreinte RAM et l'absence de blocage de l'interface QML.
-- **ADR-003 (Compatibilité Gaming & Waydroid) :** Conservation de `kwin_wayland`, `gamemode`, `mangohud` et support natif de `waydroid` (Wayland multi-fenêtres) sans surcouche X11.
+Répertoires présents mais vides (`.gitkeep`, hors build) : `services/` (4 sous-dossiers), `libraries/dbus`, `apps/files`, `apps/launcher`, `apps/system-monitor`, `shell/dashboard`, `shell/notifications`, `design/{icons (sauf le logo),mockups,themes,wallpapers}`.
+
+## 3. Interfaces entre processus et avec le système
+
+| Direction | Interface | Fournisseur → consommateur |
+| :--- | :--- | :--- |
+| Fournie | D-Bus session `org.aether.Shell`, objet `/AetherShell` : `toggleLauncher()`, `toggleControlPanel()` | dock → KWin (`ModifierOnlyShortcuts`), tout client |
+| Fournie | D-Bus session `org.freedesktop.Notifications` | dock → toutes les applications |
+| Fournie | D-Bus session `org.kde.StatusNotifierWatcher` (`/StatusNotifierWatcher`) | dock → applications à icône de notification ; le dock lit ensuite les propriétés `org.kde.StatusNotifierItem` de chaque élément |
+| Consommée | Wayland `org_kde_plasma_window_management` (liste des fenêtres) | KWin → dock |
+| Consommée | Wayland flou d'arrière-plan (`KWindowEffects::enableBlurBehind`), capture `org.kde.KWin.ScreenShot2`, scripts KWin, `org.kde.KGlobalAccel` | KWin → dock, `snap-layouts`, composants de verre |
+| Consommée | Bus système : NetworkManager, BlueZ, UPower, logind, PipeWire / WirePlumber, MPRIS | → `SystemTrayBackend`, `SystemInfoHelper`, `StoreBackend` — par D-Bus **et** par outils en ligne de commande (`nmcli`, `bluetoothctl`, `wpctl`, `dnf`, `flatpak`, `snap`…) |
+| Consommée | Fichiers `.desktop` et protocole `Exec` | → `DesktopAppModel` (liste), `AppLauncher` (lancement) |
+
+**Configuration.** Un fichier, `$XDG_CONFIG_HOME/aether/aetherrc` (`QSettings`), écrit par `AetherSettings` et surveillé par `QFileSystemWatcher` dans chaque processus ; valeurs bornées à l'écriture et à la lecture. Les notifications sont dans `$XDG_CONFIG_HOME/aether/notifications.json`.
+
+**Installation déplaçable.** Chaque exécutable cherche ses modules QML relativement à sa propre position (`<binaire>/../lib64/qml`, puis `<binaire>/qml`, puis le chemin de compilation) — `libraries/design-system/AetherQmlPaths.h` — et trouve ses bibliothèques par un RUNPATH en `$ORIGIN`. Dix modules QML sont installés (huit exécutables, deux bibliothèques) ; la galerie ne l'est pas.
+
+## 4. Session
+
+```
+aether.desktop (Exec=/usr/local/bin/startaether-wayland, DesktopNames=Aether;KDE)
+└─ startaether-wayland        bus D-Bus privé si la session n'en fournit pas ; locale et clavier
+   │                          conservés (français par défaut) ; XDG_CURRENT_DESKTOP=Aether:KDE ;
+   └─ kwin_wayland --xwayland --exit-with-session=aether-session-init
+      └─ aether-session-init  cible systemd utilisateur, portails, agents (portefeuille, polkit), Waydroid ;
+                              puis, jusqu'à l'arrêt du dock : aether-wallpaper + aether-dock --exclusive,
+                              dock relancé après 0,5 s, 1 s, 2 s, 4 s, 8 s s'il échoue
+```
+
+La sortie du dock avec le code 0 termine la session. `$XDG_RUNTIME_DIR/aether-reload-<uid>` force une relance (`scripts/reload-aether-shell.sh`). Les defaults de KWin (`kwinrc`, `kglobalshortcutsrc`…) sont lus dans `/usr/local/share/aether/xdg`, placé en tête de `XDG_CONFIG_DIRS`.
+
+## 5. Décisions architecturales
+
+- **ADR-001 — Shell multi-processus (amendé).** Les binaires sont `aether-dock`, `aether-launcher`, `aether-control-panel`, `aether-snap-layouts`, `aether-wallpaper`, `aether-settings` et `aether-store`. `aether-notifications` n'existe pas : **le dock** porte les notifications, la zone de notification, la zone système, `org.aether.Shell` et la barre des tâches — c'est un point unique de défaillance, atténué par la reprise sur plantage de la session. `aether-panel` est construit et installé mais rien ne le lance ; son sort est une décision ouverte.
+- **ADR-002 — Services en Rust (non réalisé).** Le dépôt ne contient aucune ligne de Rust : `services/` et `libraries/dbus` sont vides. L'intégration système se fait en C++ dans les processus d'interface (voir §3). Rester en C++ et factoriser, ou introduire un service, est une décision ouverte (`ARCHITECTURE_REVIEW.md`).
+- **ADR-003 — Compositeur et jeu.** `kwin_wayland` avec Xwayland, sans surcouche X11. Le lanceur filtre les applications Waydroid et la session démarre `waydroid session start` si Waydroid est installé. `gamemode` et `mangohud` ne sont pas utilisés par le code du projet.
+- **ADR-004 — Installation indépendante de l'arbre de compilation.** Les modules QML sont résolus relativement à l'exécutable et les bibliothèques par `$ORIGIN` (2026-11-30) ; vérifié par un test de relocalisation.
+- **ADR-005 — Flou fourni par KWin.** Le verre délègue le flou à `KWindowEffects::enableBlurBehind` (protocole KWin), pas à `ext_background_effect_manager_v1`.
+- **ADR-006 — Icônes du shell embarquées.** Les glyphes du shell sont un jeu de SVG compilé dans `libaether_components` (`AetherIcon`), indépendant du thème d'icônes de la machine ; les icônes d'*applications* restent celles du thème.
+- **ADR-007 — Aucune écriture dans la configuration de Plasma.** Les defaults sont injectés par `XDG_CONFIG_DIRS` ; le script d'installation ne touche que `/usr/local` et `/usr/share/wayland-sessions/aether.desktop`.
+
+## 6. Limites structurelles
+
+Elles sont analysées dans `docs/architecture/ARCHITECTURE_REVIEW.md` et chiffrées dans `docs/audit/TECHNICAL_DEBT.md` : le dock comme point unique de défaillance ; l'intégration système dupliquée entre processus au lieu d'avoir un propriétaire par domaine ; aucune journalisation ni propagation d'erreur structurée ; attentes bloquantes sur le thread graphique ; couche de tokens portant la configuration.

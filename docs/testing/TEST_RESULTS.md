@@ -45,9 +45,9 @@
 | `Hidden=true` utilisateur ignoré | lecture du code | test unitaire avec deux fichiers `.desktop` de même identifiant |
 | Applications épinglées : premier jeton d'`Exec` seulement | lecture du code | test unitaire de l'analyseur `.desktop` |
 
-## 4. Résultats après correction (tête de `audit/professionalization`)
+## 4. Résultats après correction (commit `0b0c73f`, 30/11)
 
-**Build :** 0 avertissement. **`ctest` : 3/3 — 17 cas** (11 à la référence). `ninja all_qmllint` : 1 750 (les 16 de plus sont des types du projet non résolus par le linter, voir `REFACTORING_REPORT.md`). Linter amont QML : 519 (−4). Linter amont C++ : 39 (+3, tous dans les ajouts).
+**Build :** 0 avertissement. **`ctest` : 3/3 — 17 cas** (11 à la référence). `ninja all_qmllint` : 1 750 (les 16 de plus sont des types du projet non résolus par le linter, voir `REFACTORING_REPORT.md`). Linter amont QML : 521 (−2 ; le chiffre noté le 30/11, 519, avait été pris avant les deux dernières retouches). Linter amont C++ : 39 (+3, tous dans les ajouts).
 
 | Test | Ajouté pour | Résultat |
 | :--- | :--- | :--- |
@@ -72,6 +72,24 @@
 
 ---
 
-## 5. Ce que la suite ne couvre pas
+## 5. Re-vérification du 2026-12-04 (commit `0b56749`)
+
+Arbre commité seul (dépôt de travail temporaire, sans les modifications non commitées) et arbre de travail : mêmes résultats.
+
+| Vérification | Résultat |
+| :--- | :--- |
+| Configuration et compilation propres (Release, sans `ccache`, 16 threads) | 28,6 s · **0 avertissement**, 0 erreur |
+| `ctest` | **4/4** — `appstreamtest`, `tst_design_system` (7 cas), `tst_shell_controllers` (10 cas), **`tst_components` (3 cas, nouveau)** |
+| `ninja all_qmllint` | 1 758 (+8 depuis `0b0c73f`, tous dans la zone de notification du dock, ajoutée après l'audit) |
+| Linter amont QML | 525 / 29 règles (+4, même origine) |
+| Linter amont C++ | 40 / 10 règles (+1 : liste d'éléments de notification non bornée, même origine) |
+| Dix scénarios de lancement (sombre, clair, contraste élevé), compositeur isolé, bus de session privé | 10/10 captures, **0 message d'exécution** |
+| Installation dans un préfixe temporaire, arbre de compilation renommé | **8/8 binaires** démarrent et rendent (1re image 0,14–0,45 s) |
+
+**Incident de procédure.** La première passe des dix scénarios s'est faite sans bus de session privé : les instances de test ont utilisé le bus de la session réelle, contrairement au protocole de `TEST_STRATEGY.md` §4. Vérifié après coup : aucun effet observé — le dock réel a conservé ses noms D-Bus, aucune capture ni demande d'autorisation dans le journal du compositeur réel, configuration restée dans les répertoires temporaires ; au démarrage ces instances ne font que des lectures sur le bus. La passe a été refaite avec `dbus-run-session` (détail : `docs/audit/POST_AUDIT_REVIEW.md` §7).
+
+---
+
+## 6. Ce que la suite ne couvre pas
 
 Intégration compositeur, D-Bus, interface : aucun test automatisé n'existe à la référence ; seuls les lancements manuels en compositeur isolé (§2) les approchent. `SystemTrayBackend`, `WindowTrackerModel` et `SystemInfoHelper` (≈ 1 500 lignes) n'ont aucun test.

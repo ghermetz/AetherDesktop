@@ -8,9 +8,10 @@ Preuves détaillées et références ligne par ligne : `docs/aegis/work/2026-11-
 
 ---
 
-> **Statut après la passe de correction (même jour, 15 commits — détail dans `REFACTORING_REPORT.md`).**
-> **Corrigés :** T01, T03, T05, S1, S2, S3, S6, R11, F1, F2, F3, F4, X3 (imports), X10, X11 (partiel), U1, U5, U8, V9, V10.
-> **Non traités :** T02 (verrouillage d'écran — nécessite une décision sur la session réelle), T04, T06, T07, T08, T09, et les P1–P9, M1–M11, R1–R12 restants, la majorité des U/V et des F5–F9 (documentation : `ARCHITECTURE.md` racine a été réaligné).
+> **Statut après la passe de correction.**
+> **30/11, 15 commits (`0b0c73f` — détail dans `REFACTORING_REPORT.md`) — corrigés :** T01, T03, T05, S1 (textes), S2, S3, S6, R11, F1, F2, F3, F4, X3 (imports), X10, X11 (partiel), U1, U5, U8, V9, V10.
+> **04/12 (`0b56749`) — corrigés :** S5 (défaut mémoire du code arrivé après l'audit), F5 (`ARCHITECTURE.md` réécrit).
+> **Non traités :** T02 (verrouillage d'écran — nécessite une décision sur la session réelle), T04 et son complément du 04/12, T06, T07, T08, T09, S1 (info-bulles), R13, U11, les P1–P10, M1–M11, R1–R12 restants, la majorité des U/V, et F6, F8, F9 (documentation et licence).
 
 ## 1. Synthèse
 
@@ -141,6 +142,19 @@ Il n'existe **aucun défaut P0** : aucune injection de commande (aucun shell, li
 | Q6 | Propriétés de contexte non typées | 5 (`initialReserveSpace`, `initialFullWidth`, `initialUseDistroLogo`, `initialPanelPage`, `initialSettingsPage`) |
 
 ---
+
+### 3.8 Arrivé après l'audit (commit `62d6f0e`, revue du 2026-12-04)
+
+Détail et preuves : `docs/audit/POST_AUDIT_REVIEW.md`.
+
+| # | Où | Constat | Priorité | Statut |
+| :--- | :--- | :--- | :--- | :--- |
+| S5 | `SystemTrayBackend.cpp`, `pixmapPropToDataUrl()` | Tailles d'une icône `IconPixmap` prises telles quelles : `raw.size() >= w * h * 4` déborde en 32 bits. Une entrée déclarée 32 768 × 32 768 avec 4 octets était acceptée, un tampon de 0 octet alloué, et la boucle de conversion devait écrire 4 Gio au travers (établi par le calcul ; plantage non reproduit de bout en bout) | P2 | **corrigé** (`0b56749`, `tst_components`) |
+| S1 (suite) | `DockWindow.qml:647, 785, 880, 932` | Info-bulles du dock en `AutoText` (libellé d'application, titre de fenêtre, titre d'icône de notification, nom du réseau) : un titre commençant par `<img src=…>` charge une image. `ToolTip` n'a pas de `textFormat` dans Qt 6.11.2 ; le correctif propre est un composant `AetherToolTip` | P2 | ouvert |
+| T04 (suite) | `SystemTrayBackend::refreshTrayItems()` | Un appel D-Bus **bloquant** (`Block`, 300 ms) par élément enregistré, sur le thread graphique, à chaque enregistrement ou désenregistrement ; tous les éléments sont redemandés et leurs images ré-encodées à chaque changement | P1 | ouvert |
+| R3 (suite) | `startNotificationServer()` | Le résultat de `registerService("org.kde.StatusNotifierWatcher")` est ignoré : si le nom est pris, la zone de notification reste vide sans message | P2 | ouvert |
+| R13 | `StatusNotifierWatcherObj::addOrRefreshItem()` | Liste des éléments enregistrés sans borne : tout processus de la session peut en ajouter, chacun déclenchant le rafraîchissement bloquant | P2 | ouvert |
+| U11 | `DockWindow.qml:828-887` | Délégué de la zone de notification : fond blanc à 7 % et tailles (34, 26, 18, 4) codés en dur — invisible en thème clair, hors tokens ; `var` ; ni rôle `Accessible` ni focus clavier (T07) | P3 | ouvert |
 
 ## 4. P3 — mineur
 

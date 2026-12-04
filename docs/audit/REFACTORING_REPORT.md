@@ -1,6 +1,6 @@
 # Rapport de refactorisation et de corrections
 
-**Baseline :** `3db8288` · **Tête de branche :** `audit/professionalization` (17 commits au-dessus de la baseline, dont 2 de documentation et 15 de correction) · Méthode : un commit par souci, chacun vérifié (build, `ctest`, linters, lancement en compositeur isolé).
+**Baseline :** `3db8288` · **Mesures :** `0b0c73f` (30/11 — 17 commits au-dessus de la baseline : 2 de documentation, 15 de correction) · **Tête de branche au 04/12 :** `0b56749`, après un commit (`62d6f0e`) qui a ajouté du code non audité — voir `POST_AUDIT_REVIEW.md` · Méthode : un commit par souci, chacun vérifié (build, `ctest`, linters, lancement en compositeur isolé).
 
 > **Ce qui n'a pas été fait, volontairement :** aucune refactorisation structurelle de grande envergure (découpage des fichiers de 1 000–1 500 lignes, extraction des pages dupliquées, objet système unique, client D-Bus remplaçant `nmcli`/`bluetoothctl`). Ces chantiers sont décrits et chiffrés dans `CODE_QUALITY_AUDIT.md` et `ARCHITECTURE_IMPROVEMENTS.md` ; ils demandent des captures de parity multiples et n'ont pas été lancés dans le temps de cette mission. Aucune ligne de code fonctionnel n'a été supprimée.
 
@@ -15,13 +15,14 @@
 | Tests | 11 cas | **17 cas** (7 QML + 10 C++) | +6 |
 | Avertissements compilateur | 0 | 0 | = |
 | `ninja all_qmllint` | 1 734 | 1 750 | +16 (*) |
-| Linter amont QML | 523 / 31 règles | **519** / 29 règles | −4, −2 règles |
+| Linter amont QML | 523 / 31 règles | **521** / 29 règles | −2, −2 règles (***) |
 | Linter amont C++ | 36 / 8 règles | 39 / 9 règles | +3 (**) |
 | Build propre sans ccache | 28,6 s | 27,4 s (arbre temporaire) | −1,2 s |
 | Build incrémental après correction | — | 2–10 s | — |
 
 (\*) Les 16 lignes ajoutées à `qmllint` sont toutes « type `AetherIcon`/`AetherConfirmDialog` introuvable » et leurs cascades (accès non qualifiés) : le linter du build ne résout pas les modules QML *voisins* du projet (218 avertissements de cette classe existaient déjà à la baseline). Ce n'est pas un défaut du nouveau code mais du réglage du linter — problème ouvert, voir §4.
 (\*\*) 2 × `qBound` (idiome du projet, 23 occurrences à la baseline) et 1 × littéral `http://` dans un test qui vérifie son rejet.
+(\*\*\*) Le chiffre noté le 30/11 était 519. Un nouveau passage sur l'arbre exact de `0b0c73f` (04/12) donne 521 : le relevé de l'époque avait été pris avant les deux dernières retouches.
 
 **Le nombre de lignes a augmenté**, comme attendu : les corrections ajoutent des tests (+6 cas), des composants, un jeu d'icônes et de la validation. Réduire les lignes n'était pas l'objectif de cette passe ; la duplication (M1–M11) est documentée, pas traitée.
 
@@ -43,6 +44,7 @@
 | `e7a0467` | U1, U5, T03 (composant) | `AetherIcon` + 16 SVG, `AetherConfirmDialog`, accents accessibles | tests contraste + dialogue + fournisseur |
 | `a691cbb` | V9, U8, V10, T03 | icônes du panneau ; confirmations aux 8 actions | captures avant/après |
 | `0b0c73f` | F4 (suite) | 2 entrées `NoDisplay` | `desktop-file-validate` |
+| `0b56749` (04/12) | S5 — tailles d'icône de notification non vérifiées (défaut du code ajouté après l'audit) | décodage borné, `TrayIconPixmap.h` | `tst_components` (3 cas) ; `POST_AUDIT_REVIEW.md` |
 
 ## 3. Petites refactorisations réalisées
 

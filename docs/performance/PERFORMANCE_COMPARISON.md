@@ -1,6 +1,6 @@
 # Performance — comparaison avant / après
 
-**Avant :** `3db8288` (build `build-audit-baseline`) · **Après :** tête de `audit/professionalization` (build `build-audit-fix`).
+**Avant :** `3db8288` (build `build-audit-baseline`) · **Après :** `0b0c73f` (build `build-audit-fix`).
 **Méthode :** même harnais, même compositeur isolé (`kwin_wayland --virtual` 1920×1080), même configuration temporaire, même machine, même soirée. Médiannes de **3 échantillons alternés** pour la première image (les échantillons uniques trompent de ±50 ms) ; PSS mesuré 7 s après le lancement.
 
 ## 1. Démarrage et mémoire (build tree)
@@ -32,6 +32,21 @@ Après la correction T01, les binaires installés hors de l'arbre de build ont l
 | `aether-store` | 0,35 s | 74 MiB |
 
 Avant la correction, ces binaires **ne démarraient pas** hors de l'arbre de build (`libaether_components.so` introuvable, modules QML non installés).
+
+Second relevé, le 2026-12-04, sur le commit `0b56749` (préfixe temporaire, un échantillon par binaire, zone de notification vide faute d'élément enregistré) :
+
+| Binaire | 1re image | PSS |
+| :--- | ---: | ---: |
+| `aether-wallpaper` | 0,14–0,16 s | 40–41 MiB |
+| `aether-panel` | 0,18 s | 47 MiB |
+| `aether-snap-layouts` | 0,19 s | 48 MiB |
+| `aether-store` | 0,32 s | 74 MiB |
+| `aether-dock` | 0,31–0,34 s | 64–67 MiB |
+| `aether-launcher` | 0,34 s | 66 MiB |
+| `aether-control-panel` | 0,30 s | 68 MiB |
+| `aether-settings` | 0,45 s | 76 MiB |
+
+Mêmes ordres de grandeur que ci-dessus.
 
 ## 3. Au repos
 

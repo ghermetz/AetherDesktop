@@ -109,10 +109,12 @@ sudo ./scripts/uninstall-aether-session.sh
 ---
 
 ## Documentation technique
-- [Audit Fedora](docs/AUDIT_FEDORA.md)
-- [Matrice des Dépendances](docs/DEPENDENCIES.md)
-- [Architecture](ARCHITECTURE.md)
-- [Design System](docs/DESIGN_SYSTEM.md)
-- [Stratégie de Tests](docs/TESTING_STRATEGY.md)
-- [Feuille de Route (Roadmap)](docs/ROADMAP.md)
-- [Guide de Contribution](CONTRIBUTING.md)
+- [Architecture](ARCHITECTURE.md) — le code tel qu'il est ; [revue d'architecture](docs/architecture/ARCHITECTURE_REVIEW.md) et [améliorations proposées](docs/architecture/ARCHITECTURE_IMPROVEMENTS.md)
+- [Design system (référence)](docs/design/DESIGN_SYSTEM.md) et [améliorations de design](docs/design/DESIGN_IMPROVEMENTS.md)
+- [Stratégie de tests](docs/testing/TEST_STRATEGY.md) et [résultats de tests](docs/testing/TEST_RESULTS.md)
+- [Inventaire complet](docs/audit/FULL_PROJECT_INVENTORY.md) · [dette technique](docs/audit/TECHNICAL_DEBT.md) · [qualité de code](docs/audit/CODE_QUALITY_AUDIT.md) · [rapport de refactorisation](docs/audit/REFACTORING_REPORT.md) · [revue du code arrivé après l'audit](docs/audit/POST_AUDIT_REVIEW.md)
+- [Audit de sécurité](docs/security/SECURITY_AUDIT.md) et [revue de fiabilité](docs/security/RELIABILITY_REVIEW.md)
+- Performance : [mesures de référence](docs/performance/PERFORMANCE_BASELINE.md), [optimisation](docs/performance/PERFORMANCE_OPTIMIZATION.md), [comparaison avant / après](docs/performance/PERFORMANCE_COMPARISON.md)
+- [Intégration Fedora](docs/fedora/FEDORA_INTEGRATION_AUDIT.md)
+- Documents des premières étapes, à aligner sur l'état actuel : [audit Fedora](docs/AUDIT_FEDORA.md), [matrice des dépendances](docs/DEPENDENCIES.md), [design system (première version)](docs/DESIGN_SYSTEM.md), [stratégie de tests (première version)](docs/TESTING_STRATEGY.md)
+- [Feuille de route](docs/ROADMAP.md) · [Guide de contribution](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

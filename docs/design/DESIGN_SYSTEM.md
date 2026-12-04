@@ -78,6 +78,8 @@ Règle : pas de couleur, de taille de police ni de durée en dur hors de `librar
 
 Contrôles Qt Quick Controls **non stylés** (style Basic de Qt) encore utilisés : `Slider` (6 dans Paramètres), `CheckBox` (1), `ToolTip` (12), `Menu` / `MenuItem` (dock), `ScrollView` (logithèque) — voir `DESIGN_IMPROVEMENTS.md`.
 
+Depuis le commit `62d6f0e`, le dock héberge aussi une **zone de notification** (protocole `StatusNotifierItem`). Ses icônes sont fournies par les applications (pixmap ARGB ou nom du thème d'icônes), pas par le jeu du shell.
+
 ### Jeu d'icônes du shell
 
 | Nom | Glyphe | Nom | Glyphe |
@@ -107,7 +109,7 @@ Tracé : grille 24 px, trait 1,75, extrémités et angles arrondis, remplissage 
 2. Un seul mécanisme de synchronisation `Theme` ↔ `AetherSettings` (reste à appliquer : `Theme.qml` en utilise encore trois).
 3. Tout contrôle dérive de `QtQuick.Templates`, pose `Accessible.role` et `Accessible.name`, un anneau de focus et anime avec `Theme.motion.fast`.
 4. Icônes du shell : `AetherIcon` ; jamais d'emoji ni de caractère Unicode comme icône.
-5. Texte externe (notifications, réseaux, périphériques, sorties de commandes) : `textFormat: Text.PlainText`.
+5. Texte externe (notifications, réseaux, périphériques, sorties de commandes) : `textFormat: Text.PlainText`. Appliqué à 21 `Text` ; **pas encore aux 13 info-bulles** (dont 4 affichent du texte externe) : `ToolTip` n'a pas de `textFormat` dans Qt 6.11.2, d'où le composant `AetherToolTip` à créer.
 6. Toute action qui termine la session, éteint ou redémarre la machine, ou supprime quelque chose : `AetherConfirmDialog`.
 7. Police minimale : 11 px (`captionSize`), 13 px pour les libellés de tuiles.
 

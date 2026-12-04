@@ -27,7 +27,7 @@ Captures complètes après correction : `img/after/` (7 vues). Aucune régressio
 
 | # | Constat | Correction proposée | Effort | Risque |
 | :-: | :--- | :--- | :--- | :--- |
-| P1 | **V14/U2** — 6 curseurs, 1 case à cocher, 12 info-bulles, 2 menus, 1 vue défilante en style Basic | `AetherSlider`, `AetherCheckBox`, `AetherToolTip`, `AetherMenu` sur `QtQuick.Templates`, puis remplacement dans Paramètres et le dock | Moyen | Faible (visuel) |
+| P1 | **V14/U2** — 6 curseurs, 1 case à cocher, 12 info-bulles, 2 menus, 1 vue défilante en style Basic | `AetherSlider`, `AetherCheckBox`, `AetherToolTip`, `AetherMenu` sur `QtQuick.Templates`, puis remplacement dans Paramètres et le dock. `AetherToolTip` ferme en même temps le constat « info-bulles du dock en texte riche » (`POST_AUDIT_REVIEW.md`) | Moyen | Faible (visuel) |
 | P2 | **U3** — polices d'identité absentes | Décision : dépendre de `rsms-inter-fonts` + `jetbrains-mono-fonts` (paquets Fedora 45), ou basculer les tokens vers Noto Sans | Faible | Décision |
 | P3 | **V15** — champ de fond d'écran sans étiquette ni sélecteur | libellé, `FolderDialog` via portail, aperçus | Moyen | Faible |
 | P4 | **V16** — fenêtre des Paramètres de hauteur fixe | hauteur liée à l'écran + pages défilantes | Faible | Faible |
@@ -37,6 +37,7 @@ Captures complètes après correction : `img/after/` (7 vues). Aucune régressio
 | P8 | **V5–V8** — rail du lanceur hétérogène, recherche sans espace réservé, onglet sélectionné peu visible en clair | utiliser `AetherIcon`, `placeholderText`, état sélectionné plein | Faible | Faible |
 | P9 | **U1 (suite)** — luminosité inégale des icônes de la barre latérale des Paramètres et des icônes de la zone système | remplacer les `MultiEffect` de colorisation par `AetherIcon` / le suffixe de couleur du fournisseur (la colorisation `MultiEffect` conserve la luminance de l'icône) | Faible | Faible |
 | P10 | **V4** — sémantique de couleur de la zone système, bande vide au centre de la barre | décider les états (actif / coupé / muet) et les coder en tokens ; masquer la liste des fenêtres vide | Faible | Faible |
+| P11 | **U11** (arrivé après l'audit) — zone de notification : fond blanc à 7 % et tailles codés en dur, `var`, ni nom accessible ni focus clavier | fond et états par tokens (`bgElevated`, `bgHover`), tailles des tokens, `Accessible.name` = titre de l'élément. Les icônes restent fournies par les applications | Faible | Faible |
 
 ## 3. Non évalué
 
