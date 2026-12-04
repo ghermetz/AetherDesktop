@@ -1,4 +1,5 @@
 #include "SystemTrayBackend.h"
+#include "TrayIconPixmap.h"
 
 #include <QBuffer>
 #include <QDBusArgument>
@@ -789,47 +790,12 @@ QVariantList SystemTrayBackend::trayItems() const { return m_trayItems; }
 
 static QString pixmapPropToDataUrl(const QVariant &prop)
 {
-    if (!prop.isValid()) return {};
-    const QDBusArgument arg = prop.value<QDBusArgument>();
-    if (arg.currentType() != QDBusArgument::ArrayType) return {};
+    const QImage image = decodeTrayIconPixmap(prop.value<QDBusArgument>());
+    if (image.isNull()) return {};
 
-    int bestW = 0;
-    int bestH = 0;
-    QByteArray bestBytes;
-
-    arg.beginArray();
-    while (!arg.atEnd()) {
-        int w = 0, h = 0;
-        QByteArray raw;
-        arg.beginStructure();
-        arg >> w >> h >> raw;
-        arg.endStructure();
-        if (w > bestW && h > 0 && raw.size() >= w * h * 4) {
-            bestW = w;
-            bestH = h;
-            bestBytes = raw;
-        }
-    }
-    arg.endArray();
-
-    if (bestW <= 0 || bestH <= 0 || bestBytes.isEmpty()) return {};
-
-    // SNI IconPixmap is network-byte-order ARGB32 (big-endian: A, R, G, B) -> QImage::Format_RGBA8888 (R, G, B, A)
-    QByteArray rgba(bestW * bestH * 4, Qt::Uninitialized);
-    const uchar *src = reinterpret_cast<const uchar *>(bestBytes.constData());
-    uchar *dst = reinterpret_cast<uchar *>(rgba.data());
-    for (int i = 0; i < bestW * bestH; ++i) {
-        dst[i * 4 + 0] = src[i * 4 + 1];
-        dst[i * 4 + 1] = src[i * 4 + 2];
-        dst[i * 4 + 2] = src[i * 4 + 3];
-        dst[i * 4 + 3] = src[i * 4 + 0];
-    }
-
-    QImage img(reinterpret_cast<const uchar *>(rgba.constData()), bestW, bestH, QImage::Format_RGBA8888);
     QByteArray pngBytes;
     QBuffer buf(&pngBytes);
-    buf.open(QIODevice::WriteOnly);
-    img.save(&buf, "PNG");
+    if (!buf.open(QIODevice::WriteOnly) || !image.save(&buf, "PNG")) return {};
     return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(pngBytes.toBase64());
 }
 

@@ -81,4 +81,20 @@ if(Qt6Test_FOUND)
         NAME tst_shell_controllers
         COMMAND tst_shell_controllers -platform offscreen
     )
+
+    add_executable(tst_components
+        tst_components.cpp
+    )
+    target_include_directories(tst_components PRIVATE
+        ${CMAKE_SOURCE_DIR}/libraries/components
+    )
+    target_link_libraries(tst_components PRIVATE
+        Qt6::Test
+        Qt6::Gui
+        Qt6::DBus
+    )
+    add_test(
+        NAME tst_components
+        COMMAND tst_components
+    )
 endif()
