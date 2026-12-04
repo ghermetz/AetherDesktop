@@ -238,6 +238,9 @@ QStringList DesktopAppModel::cleanExecArgs(const QString &execLine)
         if (part.size() == 2 && part.startsWith(QLatin1Char('%'))) {
             continue;
         }
+        if (part.startsWith(QLatin1String("@@")) || part == QLatin1String("--file-forwarding")) {
+            continue;
+        }
         cleaned.append(part);
     }
     return cleaned;

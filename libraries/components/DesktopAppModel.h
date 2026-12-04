@@ -52,6 +52,7 @@ public:
 
     Q_INVOKABLE void reload();
     Q_INVOKABLE bool launchIndex(int row) const;
+    static QStringList cleanExecArgs(const QString &execLine);
 
 Q_SIGNALS:
     void filterTextChanged();
@@ -61,7 +62,6 @@ Q_SIGNALS:
 private:
     void applyFilter();
     static DesktopAppEntry parseDesktopFile(const QString &filePath);
-    static QStringList cleanExecArgs(const QString &execLine);
 
     QList<DesktopAppEntry> m_allApps;
     QList<DesktopAppEntry> m_filteredApps;

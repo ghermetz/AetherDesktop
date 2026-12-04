@@ -1,11 +1,11 @@
 #include "AppLauncher.h"
+#include "DesktopAppModel.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
-#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTextStream>
 
@@ -49,7 +49,20 @@ bool AppLauncher::launchDesktopApp(const QString &appId, const QStringList &fall
         if (!desktopName.endsWith(QStringLiteral(".desktop"))) {
             desktopName += QStringLiteral(".desktop");
         }
-        const QString desktopPath = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, desktopName);
+        QString desktopPath = QStandardPaths::locate(QStandardPaths::ApplicationsLocation, desktopName);
+        if (desktopPath.isEmpty()) {
+            const QStringList flatpakAppDirs = {
+                QDir::homePath() + QStringLiteral("/.local/share/flatpak/exports/share/applications"),
+                QStringLiteral("/var/lib/flatpak/exports/share/applications")
+            };
+            for (const QString &dir : flatpakAppDirs) {
+                const QString candidate = dir + QLatin1Char('/') + desktopName;
+                if (QFileInfo::exists(candidate)) {
+                    desktopPath = candidate;
+                    break;
+                }
+            }
+        }
         if (!desktopPath.isEmpty()) {
             QFile f(desktopPath);
             if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -71,8 +84,7 @@ bool AppLauncher::launchDesktopApp(const QString &appId, const QStringList &fall
                     }
                 }
                 if (!execLine.isEmpty()) {
-                    execLine.remove(QRegularExpression(QStringLiteral("\\s*(@@u|@@|%[fFuUdDnNickvm])\\s*")));
-                    QStringList parts = QProcess::splitCommand(execLine.trimmed());
+                    QStringList parts = DesktopAppModel::cleanExecArgs(execLine);
                     if (!parts.isEmpty()) {
                         const QString program = parts.takeFirst();
                         if (QProcess::startDetached(program, parts, workingDir)) {

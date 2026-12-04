@@ -101,6 +101,18 @@ private Q_SLOTS:
 
         model.setFilterText(QString());
         QCOMPARE(model.rowCount(), totalCount);
+
+        const QStringList heroicArgs = DesktopAppModel::cleanExecArgs(QStringLiteral(
+            "/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=heroic-run "
+            "--file-forwarding com.heroicgameslauncher.hgl @@u %u @@"));
+        QCOMPARE(heroicArgs, (QStringList{
+            QStringLiteral("/usr/bin/flatpak"),
+            QStringLiteral("run"),
+            QStringLiteral("--branch=stable"),
+            QStringLiteral("--arch=x86_64"),
+            QStringLiteral("--command=heroic-run"),
+            QStringLiteral("com.heroicgameslauncher.hgl")
+        }));
     }
 
     void testSnapControllerGeneratesLayouts()
