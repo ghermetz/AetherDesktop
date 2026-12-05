@@ -1,6 +1,6 @@
 # Rapport de refactorisation et de corrections
 
-**Baseline :** `3db8288` · **Mesures :** `0b0c73f` (30/11 — 17 commits au-dessus de la baseline : 2 de documentation, 15 de correction) · **Tête de branche au 04/12 :** `0b56749`, après un commit (`62d6f0e`) qui a ajouté du code non audité — voir `POST_AUDIT_REVIEW.md` · Méthode : un commit par souci, chacun vérifié (build, `ctest`, linters, lancement en compositeur isolé).
+**Baseline :** `3db8288` · **Mesures :** `0b0c73f` (30/11 — 17 commits au-dessus de la baseline : 2 de documentation, 15 de correction) · **Tête de branche au 04/12 :** `0b56749`, après un commit (`62d6f0e`) qui a ajouté du code non audité — voir `POST_AUDIT_REVIEW.md` · **Tête au 05/12 :** `d3d35ab` (un correctif de l'utilisateur et quatre commits de tests et de portabilité, même méthode ; mesures inchangées) · Méthode : un commit par souci, chacun vérifié (build, `ctest`, linters, lancement en compositeur isolé).
 
 > **Ce qui n'a pas été fait, volontairement :** aucune refactorisation structurelle de grande envergure (découpage des fichiers de 1 000–1 500 lignes, extraction des pages dupliquées, objet système unique, client D-Bus remplaçant `nmcli`/`bluetoothctl`). Ces chantiers sont décrits et chiffrés dans `CODE_QUALITY_AUDIT.md` et `ARCHITECTURE_IMPROVEMENTS.md` ; ils demandent des captures de parity multiples et n'ont pas été lancés dans le temps de cette mission. Aucune ligne de code fonctionnel n'a été supprimée.
 
@@ -45,6 +45,9 @@
 | `a691cbb` | V9, U8, V10, T03 | icônes du panneau ; confirmations aux 8 actions | captures avant/après |
 | `0b0c73f` | F4 (suite) | 2 entrées `NoDisplay` | `desktop-file-validate` |
 | `0b56749` (04/12) | S5 — tailles d'icône de notification non vérifiées (défaut du code ajouté après l'audit) | décodage borné, `TrayIconPixmap.h` | `tst_components` (3 cas) ; `POST_AUDIT_REVIEW.md` |
+| `99f3c55` (05/12) | suite de tests dépendante des applications installées | les tests apportent leurs exécutables et leurs entrées, et les retirent quoi qu'il arrive | `ctest` 3/3 dans les conteneurs Arch, Ubuntu, openSUSE ; 4/4 sur Fedora |
+| `79f48bc` (05/12) | greffons QML non chargés par le Qt de Debian et d'Ubuntu | second nom `lib<nom>.so`, par lien symbolique créé à la compilation et conservé à l'installation | `tst_design_system` sur Ubuntu 26.04 ; installation dans un préfixe sur les quatre distributions |
+| `e587733`, `d3d35ab` (05/12) | scripts liés à Fedora (agent polkit, `qdbus`, répertoire des bibliothèques) ; reprise sur plantage dépendante de `awk` | chemins multiples ; délai calculé par le shell seul | bloc de l'agent exécuté sur quatre distributions ; boucle de reprise sans `awk` : 0,5 → 8 s (528 relances en 3 s avant) |
 
 ## 3. Petites refactorisations réalisées
 

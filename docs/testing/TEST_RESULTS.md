@@ -90,6 +90,39 @@ Arbre commité seul (dépôt de travail temporaire, sans les modifications non c
 
 ---
 
-## 6. Ce que la suite ne couvre pas
+## 6. Vérification du 2026-12-05 (commit `e587733`)
 
-Intégration compositeur, D-Bus, interface : aucun test automatisé n'existe à la référence ; seuls les lancements manuels en compositeur isolé (§2) les approchent. `SystemTrayBackend`, `WindowTrackerModel` et `SystemInfoHelper` (≈ 1 500 lignes) n'ont aucun test.
+### 6.1 Machine de développement (Fedora 45)
+
+| Vérification | Résultat |
+| :--- | :--- |
+| Arbre commité seul, arbre de compilation neuf (Release, pendant une compilation en conteneur) | 33,9 s · **0 avertissement**, 0 erreur |
+| `ctest` | **4/4** — les 20 cas du 04/12, plus `appstreamtest` |
+| `ninja all_qmllint` | 1 758 (inchangé) |
+| Linter amont QML | 523 / 29 (−2 : deux `var` de moins dans le test modifié) |
+| Linter amont C++ | 40 / 10 (inchangé) |
+| Boucle de reprise du script de session, sans `awk` dans `PATH` (dock factice qui s'arrête avec le code 3) | nouveau script : 7 lancements en 30 s, intervalles 0,51 · 1,0 · 2,0 · 4,0 · 8,0 · 8,0 s ; script de `eef0b78` : **528 relances en 3 s** |
+| Dock qui se termine par le code 0, puis par le code 143 | une seule exécution dans chaque cas, la boucle se termine sans relance |
+| Fanion de rechargement présent | relance immédiate et sans message, délai remis à 0,5 s (intervalles alternés 0,0 · 0,5 s) |
+| Icône de notification forgée (S5) | dock de `62d6f0e` : absent de la capture prise 7 s après son lancement ; dock corrigé : affiché, avec l'icône de repli (`docs/audit/POST_AUDIT_REVIEW.md` §3) |
+
+La boucle de reprise a été exercée sur une copie du script dont tous les chemins étaient redirigés vers un répertoire temporaire, avec pour seuls programmes accessibles le shell et quatre outils GNU.
+
+### 6.2 Autres distributions (conteneurs, arbre `e587733` exporté par `git archive`)
+
+| Distribution | Qt · ECM · KF6 WindowSystem · KWin (développement) · LayerShellQt | Compilation | `ctest` | Installation dans un préfixe | Shell lancé sur un KWin de test |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Ubuntu 26.04.1 LTS | 6.10.2 · 6.24.0 · 6.24.0 · 6.6.7 · 6.6.4 | 0 avertissement | **3/3** | `lib`, 10 `qmldir`, 2 liens de greffons conservés | fond d'écran, dock et lanceur en exécution, 0 erreur de chargement |
+| Arch Linux (05/12/2026) | 6.12.1 · 6.32.0 · 6.32.0 · 6.8.3 · 6.8.3 | 0 avertissement | **3/3** | `lib`, idem | idem |
+| openSUSE Tumbleweed (05/12/2026) | 6.12.1 · 6.32.0 · 6.32.0 · 6.8.3 · 6.8.3 | 0 avertissement | **3/3** | `lib64`, idem | idem |
+| Debian 13 | 6.8.2 · 6.13.0 · 6.13.0 · 6.3.6 · 6.3.4 | **échoue** : `LayerShellQt::Window::setScreen` absent (3 erreurs, 116 avertissements) | 1/3 | — | — |
+
+- **« Shell lancé »** : les binaires et leurs bibliothèques sont ceux de la distribution (compilés dans son image officielle) ; le compositeur est celui de la machine de test (KWin 6.8.3, sortie virtuelle, bus de session privé), atteint par son connecteur Wayland. Sans GPU dans le conteneur, le rendu est logiciel : 7 images du dock en 11 s, 31 à 33 pour le lanceur. Une capture par distribution, les journaux des conteneurs et les scripts de vérification sont conservés hors dépôt, dans les arbres de compilation ignorés (`build-audit-final/clients/`, `build-audit-baseline/audit-logs/`).
+- **3 tests et non 4** : `appstreamtest` n'est créé que là où AppStream est installé.
+- Paquets, commandes d'installation, programmes que la session appelle et ce qui n'a pas été testé : `docs/INSTALLATION.md`.
+
+---
+
+## 7. Ce que la suite ne couvre pas
+
+Intégration compositeur, D-Bus, interface : aucun test automatisé n'existe à la référence ; seuls les lancements manuels en compositeur isolé (§2, §6) les approchent. Aucun test ne démarre une session depuis un gestionnaire de connexion : hors de la machine Fedora, cela n'a pas été vérifié. `SystemTrayBackend`, `WindowTrackerModel` et `SystemInfoHelper` (≈ 1 500 lignes) n'ont aucun test.

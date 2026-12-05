@@ -1,6 +1,6 @@
 # Architecture technique — Aether Desktop
 
-**Ce document décrit le code tel qu'il existe** (vérifié le 2026-12-04 sur `audit/professionalization`, commit `0b56749`). L'évaluation de cette architecture et les chantiers proposés sont dans `docs/architecture/` (`ARCHITECTURE_REVIEW.md`, `ARCHITECTURE_IMPROVEMENTS.md`) ; l'état de référence mesuré est dans `docs/audit/ARCHITECTURE_BASELINE.md`.
+**Ce document décrit le code tel qu'il existe** (vérifié le 2026-12-05 sur `audit/professionalization`, commit `e587733`). L'évaluation de cette architecture et les chantiers proposés sont dans `docs/architecture/` (`ARCHITECTURE_REVIEW.md`, `ARCHITECTURE_IMPROVEMENTS.md`) ; l'état de référence mesuré est dans `docs/audit/ARCHITECTURE_BASELINE.md`.
 
 > La version précédente de ce fichier décrivait quatre démons Rust, `libraries/dbus` rempli de ponts D-Bus et un binaire `aether-notifications`. Rien de tout cela n'existe dans le dépôt : voir §5 (ADR-001, ADR-002).
 
@@ -49,7 +49,7 @@ Répertoires présents mais vides (`.gitkeep`, hors build) : `services/` (4 sous
 
 **Configuration.** Un fichier, `$XDG_CONFIG_HOME/aether/aetherrc` (`QSettings`), écrit par `AetherSettings` et surveillé par `QFileSystemWatcher` dans chaque processus ; valeurs bornées à l'écriture et à la lecture. Les notifications sont dans `$XDG_CONFIG_HOME/aether/notifications.json`.
 
-**Installation déplaçable.** Chaque exécutable cherche ses modules QML relativement à sa propre position (`<binaire>/../lib64/qml`, puis `<binaire>/qml`, puis le chemin de compilation) — `libraries/design-system/AetherQmlPaths.h` — et trouve ses bibliothèques par un RUNPATH en `$ORIGIN`. Dix modules QML sont installés (huit exécutables, deux bibliothèques) ; la galerie ne l'est pas.
+**Installation déplaçable.** Chaque exécutable cherche ses modules QML relativement à sa propre position (`<binaire>/../<répertoire de bibliothèques>/qml`, puis `<binaire>/qml`, puis le chemin de compilation) — `libraries/design-system/AetherQmlPaths.h`, le répertoire étant celui que CMake retient pour la distribution (`lib64` sur Fedora et openSUSE, `lib` sur Arch Linux, Debian et Ubuntu) — et trouve ses bibliothèques par un RUNPATH en `$ORIGIN`. Dix modules QML sont installés (huit exécutables, deux bibliothèques) ; la galerie ne l'est pas. Chaque greffon QML porte un second nom, `lib<nom>.so`, que Debian et Ubuntu exigent (`aether_alias_qml_plugin_with_lib_prefix`, `CMakeLists.txt` racine).
 
 ## 4. Session
 
@@ -60,10 +60,10 @@ aether.desktop (Exec=/usr/local/bin/startaether-wayland, DesktopNames=Aether;KDE
    └─ kwin_wayland --xwayland --exit-with-session=aether-session-init
       └─ aether-session-init  cible systemd utilisateur, portails, agents (portefeuille, polkit), Waydroid ;
                               puis, jusqu'à l'arrêt du dock : aether-wallpaper + aether-dock --exclusive,
-                              dock relancé après 0,5 s, 1 s, 2 s, 4 s, 8 s s'il échoue
+                              dock relancé après 0,5 s, 1 s, 2 s, 4 s, 8 s s'il échoue (arithmétique du shell seule)
 ```
 
-La sortie du dock avec le code 0 termine la session. `$XDG_RUNTIME_DIR/aether-reload-<uid>` force une relance (`scripts/reload-aether-shell.sh`). Les defaults de KWin (`kwinrc`, `kglobalshortcutsrc`…) sont lus dans `/usr/local/share/aether/xdg`, placé en tête de `XDG_CONFIG_DIRS`.
+La sortie du dock avec le code 0 termine la session. `$XDG_RUNTIME_DIR/aether-reload-<uid>` force une relance (`scripts/reload-aether-shell.sh`). Les scripts de session cherchent à plusieurs emplacements les programmes dont le chemin dépend de la distribution (agent polkit, outil D-Bus de Qt, répertoire des bibliothèques) ; ce qui est vérifié par distribution est dans `docs/INSTALLATION.md`. Les defaults de KWin (`kwinrc`, `kglobalshortcutsrc`…) sont lus dans `/usr/local/share/aether/xdg`, placé en tête de `XDG_CONFIG_DIRS`.
 
 ## 5. Décisions architecturales
 
