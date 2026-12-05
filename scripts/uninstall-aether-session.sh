@@ -29,8 +29,9 @@ rm -f /usr/local/share/applications/aether-settings.desktop
 rm -f /usr/local/share/applications/aether-store.desktop
 rm -f /usr/local/share/applications/aether-dock.desktop
 rm -f /usr/local/share/applications/aether-wallpaper.desktop
-# The library directory depends on the distribution: lib64 (Fedora, openSUSE), lib (Arch Linux),
-# lib/<architecture> (Debian, Ubuntu). Only Aether's own files are removed from each.
+# The library directory follows the distribution: lib64 (Fedora, openSUSE), lib (Arch Linux, Debian,
+# Ubuntu). The lib/<architecture> pattern also covers a build configured for /usr. Only Aether's own
+# files are removed from each.
 for libdir in /usr/local/lib64 /usr/local/lib /usr/local/lib/*/; do
     [[ -d "${libdir}" ]] || continue
     rm -f "${libdir}"/libaether_design_system.so* "${libdir}"/libaether_components.so*
