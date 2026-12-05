@@ -23,30 +23,40 @@ Il réunit une esthétique **Glassmorphism** translucide et le meilleur de chaqu
 
 ## Galerie complète
 
+*Captures des versions des 4 et 5 décembre 2026, faites dans un compositeur isolé (thèmes sombre et clair). Les icônes de la zone de notification et la liste d'applications du lanceur sont des éléments d'exemple.*
+
 ### 1. Bureau & Barre des tâches / Dock (`aether-dock`)
-Barre des tâches translucide avec icônes applicatives natives, indicateur de fenêtre active, zone système symbolique HiDPI (Réseau, Bluetooth, Volume PipeWire, Alimentation, Notifications, Horloge) et bascule instantanée vers le mode **Dock pilule flottant**.
+Barre des tâches translucide avec icônes applicatives natives, indicateur de fenêtre active, zone de notification des applications, zone système symbolique HiDPI (Réseau, Bluetooth, Volume PipeWire, Alimentation, Notifications, Horloge) et bascule instantanée vers le mode **Dock pilule flottant**.
 
 ![Bureau et barre des tâches Aether](docs/screenshots/desktop-taskbar.png)
+![Thème clair](docs/screenshots/desktop-taskbar-light.png)
+
+![Zone de notification et zone système](docs/screenshots/dock-detail.png)
+*À gauche de la zone système : la zone de notification (protocole `StatusNotifierItem`).*
 
 ### 2. Menu Démarrer (`aether-launcher`)
 Recherche instantanée dès la frappe, filtrage **Toutes / Waydroid**, grille des favoris épinglés, accès rapides latéraux et épinglage par étoile ou clic droit.
 
 ![Menu Démarrer Aether](docs/screenshots/launcher.png)
+![Menu Démarrer — thème clair](docs/screenshots/launcher-light.png)
 
 ### 3. Panneau latéral rapide (`aether-control-panel`)
 Inspiré de **Deepin** et **Budgie Raven** : rail vertical gauche pour accéder directement à *Navigation*, *Calendrier & Média MPRIS*, *Personnalisation*, *Réseau & Wi-Fi*, *Bluetooth*, *Son (Sorties & Entrées PipeWire)* et *Notifications & Session*.
 
-![Panneau latéral Aether - Son PipeWire](docs/screenshots/control-panel.png)
+![Panneau latéral Aether](docs/screenshots/control-panel.png)
+![Panneau latéral Aether — thème clair](docs/screenshots/control-panel-light.png)
 
 ### 4. Paramètres complets & Disposition 2D des écrans (`aether-settings`)
 Interface façon **GNOME Paramètres** à 12 sous-menus avec barre de recherche et **glisser-déposer 2D aimanté** pour placer vos écrans avec précision et choisir l'écran principal.
 
-![Paramètres Aether - Écrans 2D](docs/screenshots/settings-displays.png)
+![Paramètres Aether — Écrans 2D](docs/screenshots/settings-displays.png)
+![Paramètres Aether — Apparence, thème clair](docs/screenshots/settings-appearance-light.png)
 
 ### 5. Logithèque façon Mac App Store (`aether-store`)
 Bannière éditoriale, catégories (*Découvrir*, *Créer*, *Travailler*, *Jouer*, *Internet & Social*), fiches détaillées et détection unifiée **RPM + Flatpak + Snap**.
 
 ![App Store Aether](docs/screenshots/store.png)
+![App Store Aether — thème clair](docs/screenshots/store-light.png)
 
 ### 6. Curseurs translucides (`Aether-Glass`, `Aether-Aurora`, `Aether-Minimal`, `Aether-Crystal`, `Aether-DarkGlass`)
 5 gammes complètes générées en `24 px`, `32 px` et `48 px` avec curseurs animés et reflet de verre liquide.
@@ -69,9 +79,9 @@ Bannière éditoriale, catégories (*Découvrir*, *Créer*, *Travailler*, *Jouer
 
 ---
 
-## Compilation, Tests & Installation autonome (Fedora)
+## Compilation, Tests & Installation
 
-Aether Desktop peut être installé **directement sur une installation Fedora fraîche / minimale**, sans qu'aucun autre environnement de bureau (KDE Plasma, GNOME, etc.) ne soit installé au préalable.
+Aether Desktop peut être installé **directement sur une installation Fedora fraîche / minimale**, sans qu'aucun autre environnement de bureau (KDE Plasma, GNOME, etc.) ne soit installé au préalable. Les étapes ci-dessous valent pour Fedora ; pour Ubuntu, Arch Linux, openSUSE et les autres distributions, suivez le **[guide d'installation par distribution](docs/INSTALLATION.md)**, qui indique aussi ce qui a été vérifié et ce qui ne l'a pas été.
 
 ### 1. Installer les dépendances de compilation et d'exécution
 Le script ci-dessous installe tout le nécessaire (Qt6, KF6, KWin Wayland, Xwayland, portails XDG, NetworkManager, WirePlumber, BlueZ, thèmes Breeze et outils de build) :
@@ -109,6 +119,7 @@ sudo ./scripts/uninstall-aether-session.sh
 ---
 
 ## Documentation technique
+- [Guide d'installation par distribution](docs/INSTALLATION.md) — Fedora, Ubuntu, Debian, Arch Linux, openSUSE ; ce qui est vérifié et ce qui ne l'est pas
 - [Architecture](ARCHITECTURE.md) — le code tel qu'il est ; [revue d'architecture](docs/architecture/ARCHITECTURE_REVIEW.md) et [améliorations proposées](docs/architecture/ARCHITECTURE_IMPROVEMENTS.md)
 - [Design system (référence)](docs/design/DESIGN_SYSTEM.md) et [améliorations de design](docs/design/DESIGN_IMPROVEMENTS.md)
 - [Stratégie de tests](docs/testing/TEST_STRATEGY.md) et [résultats de tests](docs/testing/TEST_RESULTS.md)
