@@ -32,3 +32,5 @@ install(TARGETS aether_design_system aether_design_systemplugin
 install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/DesignSystem"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
 )
+
+aether_alias_qml_plugin_with_lib_prefix(aether_design_system)

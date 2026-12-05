@@ -43,6 +43,22 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 set(QML_IMPORT_PATH "${CMAKE_BINARY_DIR}/qml" CACHE STRING "QML import path for tooling" FORCE)
 
+# Debian and Ubuntu load a QML plugin as lib<name>.so whatever its qmldir says (Qt's own modules are shipped that way),
+# whereas Fedora, Arch Linux and openSUSE accept the bare name too. Give each plugin the second name, as a symlink,
+# so that one build tree and one install tree work everywhere. Call it from the directory that defines the module.
+function(aether_alias_qml_plugin_with_lib_prefix module)
+    set(plugin "${module}plugin")
+    if(NOT TARGET ${plugin})
+        return()
+    endif()
+    add_custom_command(TARGET ${plugin} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E rm -f "$<TARGET_FILE_DIR:${plugin}>/lib$<TARGET_FILE_NAME:${plugin}>"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink "$<TARGET_FILE_NAME:${plugin}>"
+                "$<TARGET_FILE_DIR:${plugin}>/lib$<TARGET_FILE_NAME:${plugin}>"
+        COMMENT "Aliasing ${plugin} with the lib prefix expected by Debian and Ubuntu"
+    )
+endfunction()
+
 # Modules M1 (Design System & Components)
 add_subdirectory(libraries/design-system)
 add_subdirectory(libraries/components)
@@ -62,5 +78,6 @@ add_subdirectory(apps/store)
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
+
 
 message(STATUS "AetherDesktop ${PROJECT_VERSION} configured (Qt ${Qt6_VERSION})")

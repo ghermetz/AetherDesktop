@@ -30,3 +30,5 @@ install(TARGETS aether-control-panel RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR
 install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/ControlPanel"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
 )
+
+aether_alias_qml_plugin_with_lib_prefix(aether-control-panel)

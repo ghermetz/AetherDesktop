@@ -98,3 +98,5 @@ if(Qt6Test_FOUND)
         COMMAND tst_components
     )
 endif()
+
+aether_alias_qml_plugin_with_lib_prefix(aether-gallery)

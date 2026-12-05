@@ -56,3 +56,5 @@ target_include_directories(aether_components PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}
 install(DIRECTORY "${CMAKE_BINARY_DIR}/qml/Aether/Components"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/qml/Aether"
 )
+
+aether_alias_qml_plugin_with_lib_prefix(aether_components)
