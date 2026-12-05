@@ -51,7 +51,7 @@
 
 - Deux réinstallations dans `/usr/local` (04/12, 05/12), chacune précédée d'une sauvegarde (`~/aether-desktop-backups/`), et un rechargement à chaud du shell.
 - Rien d'autre : aucun paquet installé, aucune modification de `/usr/lib`, `/usr/share` (hormis `/usr/share/wayland-sessions/aether.desktop`), de Plasma, du gestionnaire de connexion ni de SELinux.
-- Images de conteneurs tirées pour la vérification : `debian:trixie-slim`, `archlinux:base`, `ubuntu:latest`, `opensuse/tumbleweed:latest` (à retirer après la vérification).
+- Images de conteneurs tirées pour la vérification (`debian:trixie-slim`, `archlinux:base`, `ubuntu:latest`, `opensuse/tumbleweed:latest`) : retirées une fois la vérification terminée ; les deux images déjà présentes (`fedora:44`, `node:22-alpine`) n'ont pas été touchées.
 
 ## Décisions qui appartiennent à l'utilisateur
 
