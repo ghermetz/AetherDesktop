@@ -137,12 +137,11 @@ TestCase {
         compare(runs, 1)
     }
 
-    function test_app_launcher_resolves_system_apps() {
-        var konsolePath = AppLauncher.resolveExecutable(["konsole"])
-        verify(konsolePath.length > 0)
-        var dolphinPath = AppLauncher.resolveExecutable(["dolphin"])
-        verify(dolphinPath.length > 0)
-        var missingPath = AppLauncher.resolveExecutable(["nonexistent-aether-bin-xyz"])
-        compare(missingPath, "")
+    function test_app_launcher_resolves_executables() {
+        // `sh` exists on every Linux system; the desktop applications the shell prefers are not installed everywhere.
+        var shellPath = AppLauncher.resolveExecutable(["nonexistent-aether-bin-xyz", "sh"])
+        verify(shellPath.length > 0)
+        verify(shellPath.endsWith("/sh"))
+        compare(AppLauncher.resolveExecutable(["nonexistent-aether-bin-xyz"]), "")
     }
 }

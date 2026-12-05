@@ -1,10 +1,12 @@
 #include <QPainter>
 #include <QTest>
 #include <QTemporaryDir>
+#include <QDir>
 #include <QFile>
 #include <QStandardPaths>
 #include <QSettings>
 #include <QRegularExpression>
+#include <QScopeGuard>
 
 #include "AetherSettings.h"
 #include "AppLauncher.h"
@@ -75,26 +77,61 @@ private Q_SLOTS:
         QCOMPARE(controller.resolvedStartLogo(), QStringLiteral("file:///tmp/custom.svg"));
     }
 
-    void testAppLauncherResolvesFedoraUtilities()
+    // Brings its own executables: the test must not depend on what the machine has installed.
+    void testAppLauncherResolvesExecutables()
     {
+        QTemporaryDir tools;
+        QVERIFY(tools.isValid());
+        const QStringList names = {QStringLiteral("aether-probe-file-manager"), QStringLiteral("aether-probe-terminal")};
+        for (const QString &name : names) {
+            QFile file(tools.path() + QLatin1Char('/') + name);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("#!/bin/sh\n");
+            QVERIFY(QFile::setPermissions(file.fileName(),
+                                          QFileDevice::ReadOwner | QFileDevice::ExeOwner | QFileDevice::ReadGroup
+                                              | QFileDevice::ExeGroup | QFileDevice::ReadOther | QFileDevice::ExeOther));
+        }
+        const QByteArray originalPath = qgetenv("PATH");
+        QByteArray path = QFile::encodeName(tools.path());
+        path += ':';
+        path += originalPath;
+        qputenv("PATH", path);
+        const auto restorePath = qScopeGuard([&originalPath] { qputenv("PATH", originalPath); });
+
         AppLauncher launcher;
-        QVERIFY(!launcher.resolveExecutable({QStringLiteral("dolphin")}).isEmpty());
-        QVERIFY(!launcher.resolveExecutable({QStringLiteral("konsole")}).isEmpty());
-        QVERIFY(!launcher.resolveExecutable({QStringLiteral("spectacle")}).isEmpty());
-        QVERIFY(!launcher.resolveExecutable({QStringLiteral("kwrite"), QStringLiteral("kate")}).isEmpty());
-        QVERIFY(!launcher.resolveExecutable({QStringLiteral("plasma-systemmonitor")}).isEmpty());
+        // The first candidate that exists wins; empty candidates are skipped.
+        QCOMPARE(launcher.resolveExecutable({QString(), QStringLiteral("aether-probe-terminal")}),
+                 tools.filePath(QStringLiteral("aether-probe-terminal")));
+        QCOMPARE(launcher.resolveExecutable({QStringLiteral("does-not-exist-123"), QStringLiteral("aether-probe-file-manager")}),
+                 tools.filePath(QStringLiteral("aether-probe-file-manager")));
         QVERIFY(launcher.resolveExecutable({QStringLiteral("does-not-exist-123")}).isEmpty());
     }
 
+    // Brings its own entries: the test must not depend on what the machine has installed.
     void testDesktopAppModelDiscoversAndFilters()
     {
+        const QString applicationsDir = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+        QVERIFY(QDir().mkpath(applicationsDir));
+        const QStringList ids = {QStringLiteral("zq-aetherprobe-terminal.desktop"),
+                                 QStringLiteral("zq-aetherprobe-editor.desktop")};
+        for (const QString &id : ids) {
+            QFile file(applicationsDir + QLatin1Char('/') + id);
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            file.write("[Desktop Entry]\nType=Application\nName=Zq Aetherprobe\nExec=/bin/true\n");
+        }
+        // Removed whatever the assertions below decide.
+        const auto removeEntries = qScopeGuard([&applicationsDir, &ids] {
+            for (const QString &id : ids) {
+                QFile::remove(applicationsDir + QLatin1Char('/') + id);
+            }
+        });
+
         DesktopAppModel model;
-        QVERIFY(model.rowCount() > 0);
+        QVERIFY(model.rowCount() >= int(ids.size()));
         const int totalCount = model.rowCount();
 
-        model.setFilterText(QStringLiteral("konsole"));
-        QVERIFY(model.rowCount() >= 1);
-        QVERIFY(model.rowCount() <= totalCount);
+        model.setFilterText(QStringLiteral("Zq Aetherprobe"));
+        QCOMPARE(model.rowCount(), int(ids.size()));
 
         model.setFilterText(QStringLiteral("nonexistent-app-xyz-999"));
         QCOMPARE(model.rowCount(), 0);
