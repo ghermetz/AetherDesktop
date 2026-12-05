@@ -7,6 +7,8 @@
 #include <QIcon>
 #include <QVariantMap>
 
+#include "PinnedAppMatch.h"
+
 using namespace KWayland::Client;
 
 WindowTrackerModel::WindowTrackerModel(QObject *parent)
@@ -167,23 +169,7 @@ void WindowTrackerModel::closeWindow(int row)
 
 static bool windowMatchesApp(const PlasmaWindow *w, const QString &pinnedId, const QStringList &cmds)
 {
-    const QString winAppId = w->appId().toLower();
-    if (winAppId.isEmpty()) return false;
-    QString basePinned = pinnedId.toLower();
-    if (basePinned.endsWith(QStringLiteral(".desktop"))) {
-        basePinned.chop(8);
-    }
-    if (!basePinned.isEmpty() && (winAppId == basePinned || winAppId.contains(basePinned) || basePinned.contains(winAppId))) {
-        return true;
-    }
-    for (const QString &cmd : cmds) {
-        const QString c = cmd.section(QLatin1Char('/'), -1).toLower();
-        if (!c.isEmpty() && c != QStringLiteral("flatpak")
-            && (winAppId == c || winAppId.contains(c) || c.contains(winAppId))) {
-            return true;
-        }
-    }
-    return false;
+    return windowBelongsToPinnedApp(w->appId(), pinnedId, cmds);
 }
 
 int WindowTrackerModel::findMatchingWindow(const QString &pinnedId, const QStringList &cmds) const
@@ -246,23 +232,13 @@ QVariantList WindowTrackerModel::unpinnedWindows(const QVariantList &pinnedApps)
         }
 
         bool isPinned = false;
-        const QString lowerAppId = appId.toLower();
         for (const QVariant &v : pinnedApps) {
             const QVariantMap map = v.toMap();
-            const QString pid = map.value(QStringLiteral("id")).toString().section(QLatin1Char('.'), 0, -2).toLower();
-            const QStringList cmds = map.value(QStringLiteral("cmds")).toStringList();
-            if (!pid.isEmpty() && (lowerAppId == pid || lowerAppId.contains(pid) || pid.contains(lowerAppId))) {
+            if (windowBelongsToPinnedApp(appId, map.value(QStringLiteral("id")).toString(),
+                                         map.value(QStringLiteral("cmds")).toStringList())) {
                 isPinned = true;
                 break;
             }
-            for (const QString &cmd : cmds) {
-                const QString c = cmd.toLower();
-                if (!c.isEmpty() && (lowerAppId == c || lowerAppId.contains(c) || c.contains(lowerAppId))) {
-                    isPinned = true;
-                    break;
-                }
-            }
-            if (isPinned) break;
         }
 
         if (!isPinned) {

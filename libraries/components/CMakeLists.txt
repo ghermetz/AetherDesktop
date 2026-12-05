@@ -9,6 +9,7 @@ qt_add_qml_module(aether_components
         DesktopAppModel.cpp
         GlassBlur.h
         GlassBlur.cpp
+        PinnedAppMatch.h
         SystemTrayBackend.h
         SystemTrayBackend.cpp
         ThemeIconProvider.h

@@ -1,6 +1,7 @@
 #include <QImage>
 #include <QTest>
 
+#include "PinnedAppMatch.h"
 #include "TrayIconPixmap.h"
 
 class TestComponents : public QObject
@@ -63,6 +64,48 @@ private Q_SLOTS:
         QVERIFY(trayIconImage(16, 16, QByteArray(1023, 'x')).isNull());
         QVERIFY(trayIconImage(16, 16, QByteArray()).isNull());
         QVERIFY(trayIconImage(0, 0, QByteArray()).isNull());
+    }
+
+    // An entry pinned from a running window carries the window's application id, without ".desktop":
+    // only that suffix is removed from an identifier.
+    void testPinnedEntryKeepsItsWholeIdentifier()
+    {
+        QCOMPARE(pinnedAppKey(QStringLiteral("org.kde.konsole")), QStringLiteral("org.kde.konsole"));
+        QCOMPARE(pinnedAppKey(QStringLiteral("Steam.desktop")), QStringLiteral("steam"));
+        QCOMPARE(pinnedAppKey(QStringLiteral("aether-settings.desktop")), QStringLiteral("aether-settings"));
+    }
+
+    void testWindowBelongsToItsPinnedEntryOnly()
+    {
+        // Discover hid under a Konsole pinned from a running window: the identifier was cut down to "org.kde".
+        QVERIFY(!windowBelongsToPinnedApp(QStringLiteral("org.kde.discover"), QStringLiteral("org.kde.konsole"),
+                                          {QStringLiteral("org.kde.konsole")}));
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("org.kde.konsole"), QStringLiteral("org.kde.konsole"),
+                                         {QStringLiteral("org.kde.konsole")}));
+
+        // Entry of an application: its identifier, with or without the suffix, or the name of a command.
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("org.kde.konsole"), QStringLiteral("org.kde.konsole.desktop"), {}));
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("org.kde.kwrite"), QStringLiteral("org.kde.kwrite.desktop"), {}));
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("pcmanfm-qt"), QStringLiteral("pcmanfm-qt.desktop"),
+                                         {QStringLiteral("aether-files"), QStringLiteral("pcmanfm-qt"), QStringLiteral("nemo")}));
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("app.zen_browser.zen"), QStringLiteral("app.zen_browser.zen.desktop"),
+                                         {QStringLiteral("/usr/bin/flatpak")}));
+
+        // A short command reaches an application id that adds reversed-domain prefixes.
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("app.zen_browser.zen"), QStringLiteral("zen.desktop"),
+                                         {QStringLiteral("zen")}));
+        QVERIFY(windowBelongsToPinnedApp(QStringLiteral("org.kde.dolphin"), QString(),
+                                         {QStringLiteral("/usr/bin/dolphin")}));
+
+        // A name that merely contains the other belongs to another application.
+        QVERIFY(!windowBelongsToPinnedApp(QStringLiteral("steamwebhelper"), QStringLiteral("steam.desktop"), {}));
+        QVERIFY(!windowBelongsToPinnedApp(QStringLiteral("kde"), QStringLiteral("org.kde.konsole"), {}));
+        QVERIFY(!windowBelongsToPinnedApp(QStringLiteral("org.kde.konsole"), QStringLiteral("org.kde"), {}));
+
+        // Never for the Flatpak launcher itself, nor without an application id.
+        QVERIFY(!windowBelongsToPinnedApp(QStringLiteral("flatpak"), QStringLiteral("app.zen_browser.zen.desktop"),
+                                          {QStringLiteral("/usr/bin/flatpak")}));
+        QVERIFY(!windowBelongsToPinnedApp(QString(), QStringLiteral("org.kde.konsole"), {QStringLiteral("konsole")}));
     }
 };
 
