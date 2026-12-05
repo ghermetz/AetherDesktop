@@ -29,10 +29,14 @@ rm -f /usr/local/share/applications/aether-settings.desktop
 rm -f /usr/local/share/applications/aether-store.desktop
 rm -f /usr/local/share/applications/aether-dock.desktop
 rm -f /usr/local/share/applications/aether-wallpaper.desktop
-rm -f /usr/local/lib64/libaether_design_system.so*
-rm -f /usr/local/lib64/libaether_components.so*
-rm -f /usr/local/lib64/aether_design_systemplugin.so /usr/local/lib64/aether_componentsplugin.so
-rm -rf /usr/local/lib64/qml/Aether
+# The library directory depends on the distribution: lib64 (Fedora, openSUSE), lib (Arch Linux),
+# lib/<architecture> (Debian, Ubuntu). Only Aether's own files are removed from each.
+for libdir in /usr/local/lib64 /usr/local/lib /usr/local/lib/*/; do
+    [[ -d "${libdir}" ]] || continue
+    rm -f "${libdir}"/libaether_design_system.so* "${libdir}"/libaether_components.so*
+    rm -f "${libdir}"/aether_design_systemplugin.so "${libdir}"/aether_componentsplugin.so
+    rm -rf "${libdir}/qml/Aether"
+done
 rm -rf /usr/local/share/aether
 rm -f /usr/local/lib/systemd/user/aether-session.target
 rm -rf /usr/local/share/icons/Aether-Glass /usr/local/share/icons/Aether-Aurora /usr/local/share/icons/Aether-Minimal /usr/local/share/icons/Aether-Crystal /usr/local/share/icons/Aether-DarkGlass

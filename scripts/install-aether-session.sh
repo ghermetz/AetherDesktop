@@ -13,7 +13,7 @@ if [[ "${EUID}" -ne 0 ]]; then
 fi
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="${PROJECT_ROOT}/build"
+BUILD_DIR="${AETHER_BUILD_DIR:-${PROJECT_ROOT}/build}"   # another build directory: sudo AETHER_BUILD_DIR=/path $0
 
 if [[ ! -d "${BUILD_DIR}" ]]; then
     echo "Erreur : répertoire build introuvable (${BUILD_DIR}). Compilez d'abord." >&2
@@ -50,8 +50,12 @@ install -m 0644 "${PROJECT_ROOT}/packaging/session/aether-wallpaper.desktop" /us
 
 # Relabel only the files this project installs (cp -a from the home directory leaves user_home_t on the cursors).
 if command -v restorecon >/dev/null 2>&1; then
-    restorecon -Rv /usr/local/bin/aether-* /usr/local/bin/startaether-wayland \
-        /usr/local/lib64/libaether_*.so* /usr/local/lib64/aether_*plugin.so /usr/local/lib64/qml/Aether \
+    aether_lib_files=()
+    for libdir in /usr/local/lib64 /usr/local/lib /usr/local/lib/*/; do
+        [[ -d "${libdir}/qml/Aether" ]] || continue
+        aether_lib_files+=("${libdir}"/libaether_*.so* "${libdir}"/aether_*plugin.so "${libdir}/qml/Aether")
+    done
+    restorecon -Rv /usr/local/bin/aether-* /usr/local/bin/startaether-wayland "${aether_lib_files[@]}" \
         /usr/local/lib/systemd/user/aether-session.target /usr/local/share/aether \
         /usr/local/share/applications/aether-*.desktop /usr/local/share/icons/Aether-* \
         /usr/share/wayland-sessions/aether.desktop >/dev/null || true
