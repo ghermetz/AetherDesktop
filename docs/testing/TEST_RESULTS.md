@@ -141,6 +141,8 @@ Le correctif a été écrit, compilé et testé dans un clone temporaire de `6d5
 | `ctest` | **4/4** ; `tst_shell_controllers` : 12 fonctions, dont les 2 nouvelles |
 | Linter amont C++ (les 6 fichiers modifiés) | 8 constats, tous antérieurs (6 `qBound`, 1 `length()`, 1 URL `http` d'un test) ; **aucun nouveau** |
 
+L'arbre qui servira à l'installation est conservé : `build-audit-screens/src/` (clone propre de `0bd7f6c`, code identique à `82adf9e`), compilé dans son sous-répertoire `build` — l'emplacement que le script d'installation attend par défaut. Compilé et testé de nouveau là : 0 avertissement, 4/4, puis le scénario du §8.2 à 14/14. Les exécutables gardent en dernier repli le chemin de compilation : c'est pourquoi l'installation ne part pas d'un arbre de `/tmp`.
+
 ### 8.2 Deux écrans dans un compositeur isolé
 
 **Défaut signalé par l'utilisateur :** le bouton Démarrer de l'écran secondaire ouvrait le menu sur l'écran principal. **Cause :** ni le lanceur, ni le panneau de configuration, ni le sélecteur de disposition ne désignaient leur écran, et une surface layer-shell qui n'en désigne pas va sur l'écran principal.
@@ -164,7 +166,7 @@ Le correctif a été écrit, compilé et testé dans un clone temporaire de `6d5
 | 12 | Sélecteur de disposition demandé depuis l'écran 2 | processus `--screen Virtual-1`, fenêtre sur `Virtual-1` |
 | 13 | Même bouton | fermé |
 
-**Résultat : 14/14, trois passages**, le dernier sur les sources définitives (les deux premiers n'en diffèrent que par des commentaires). Deux captures regardées : menu en bas à gauche du deuxième écran, panneau à droite du deuxième écran, rien sur le premier. Avant et après chaque passage : même dock et même KWin dans la session réelle, montage du portail de documents présent, aucun processus ni connecteur de test restant.
+**Résultat : 14/14, cinq passages** : trois depuis le premier arbre de vérification (le dernier sur les sources définitives), deux depuis l'arbre conservé pour l'installation. Deux captures regardées : menu en bas à gauche du deuxième écran, panneau à droite du deuxième écran, rien sur le premier. Avant et après chaque passage : même dock et même KWin dans la session réelle, montage du portail de documents présent, aucun processus ni connecteur de test restant.
 
 **Sonde — arrêt d'un processus.** Un `pkill -f` par motif, lancé juste avant une nouvelle instance du même programme, tue cette instance : 6 fois sur 6. Le signal envoyé au seul identifiant connu la laisse vivre : 6 fois sur 6. D'où l'arrêt par identifiant dans le dock.
 

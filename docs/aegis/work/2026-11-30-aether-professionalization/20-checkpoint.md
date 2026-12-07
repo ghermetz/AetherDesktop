@@ -21,12 +21,13 @@
 
 ## État vérifié au 2026-12-07
 
-- **Code** `82adf9e` : compilation propre, 0 avertissement ; `ctest` 4/4 (24 cas, plus `appstreamtest`) ; scénario à deux écrans dans un compositeur isolé : 14/14, trois passages (`docs/testing/TEST_RESULTS.md` §8).
+- **Code** `82adf9e` : compilation propre, 0 avertissement ; `ctest` 4/4 (24 cas, plus `appstreamtest`) ; scénario à deux écrans dans un compositeur isolé : 14/14, cinq passages (`docs/testing/TEST_RESULTS.md` §8).
 - **Fedora 45, machine réelle** : session installée dans `/usr/local` depuis `6d5dcfb` (05/12 au soir), redémarrée le 07/12 à 18:39 depuis le gestionnaire de connexion ; le dock en service est le binaire installé. Le correctif `82adf9e` n'y est **pas** installé tant que l'utilisateur ne l'a pas demandé.
 - **Copie de travail du dépôt** : vingt chemins de travail non commité d'un autre outil (05/12, 19h03), ni modifiés ni compilés ni installés ; sauvegardés dans `~/aether-desktop-backups/travail-non-committe-2026-12-07.{patch,tar.gz}`.
+- **Prêt à installer, non installé** : clone propre de `0bd7f6c` dans `build-audit-screens/src/` (code identique à `82adf9e`), compilé dans son sous-répertoire `build` (0 avertissement, 4/4, scénario 14/14). L'installation remplacerait 26 fichiers de `/usr/local` et ne toucherait à aucun fichier de session ; la commande privilégiée attend la décision de l'utilisateur.
 - **Conteneurs** (arbre `e587733`) : Ubuntu 26.04.1, Arch Linux, openSUSE Tumbleweed compilent sans avertissement, passent 3/3 tests, s'installent, et leur shell démarre sur un compositeur de test. **Debian 13 ne compile pas** (LayerShellQt 6.3.4 sans `setScreen` ; rien dans `trixie-backports`). Les deux correctifs du 05/12 et du 07/12 n'ont pas été recompilés dans les conteneurs.
 - **Non vérifié** : toute session entière hors Fedora ; Fedora minimale ou sans KDE ; démarrage depuis une console texte ; logithèque hors Fedora ; clic réel sur la barre du deuxième écran (le scénario simule la barre par un pilote).
-- Preuves hors dépôt (arbres de compilation ignorés) : `build-audit-final/clients/` (journaux, captures, scripts de vérification), `build-audit-final/visual-tray-{old,new}/` (S5), `build-audit-baseline/audit-logs/`.
+- Preuves hors dépôt (arbres de compilation ignorés) : `build-audit-final/clients/` (journaux, captures, scripts de vérification), `build-audit-final/visual-tray-{old,new}/` (S5), `build-audit-baseline/audit-logs/`, `build-audit-screens/` (scénario à deux écrans, journaux, captures).
 
 ## Commits du 04/12 et du 05/12 (au-dessus de `62d6f0e`)
 

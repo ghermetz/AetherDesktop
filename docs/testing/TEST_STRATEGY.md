@@ -113,7 +113,7 @@ Points vérifiés le 07/12, recette exécutée telle quelle : `ListActivatableNa
 
 Métriques utiles : `QSG_INFO=1 QSG_RENDER_TIMING=1 QT_LOGGING_RULES="qt.scenegraph.time.*=true"` (lignes « time in renderer » = une par image rendue ; aucune ligne au repos = aucun rendu continu), `QT_LOGGING_RULES="qt.qml.binding.removal.info=true"` (chaque assignation impérative qui détruit une liaison), `/proc/<pid>/smaps_rollup` (PSS), `top -b -n 4 -d 3 -p <pid>` (échantillons 2 à 4 = CPU instantané).
 
-**Harnais.** `build-audit-baseline/audit-logs/nested_harness.py` (non versionné, audit du 30/11) lance `dbus-run-session` lui-même : il ne doit être lancé tel quel, ses mesures sont à refaire dans la recette ci-dessus. Le scénario de deux écrans du 07/12 (pilote de barre, récepteur D-Bus, 14 contrôles) est décrit dans `docs/testing/TEST_RESULTS.md` §8.2 de quoi le recréer ; il n'est pas versionné.
+**Harnais.** `build-audit-baseline/audit-logs/nested_harness.py` (non versionné, audit du 30/11) lançait `dbus-run-session` lui-même : il refuse depuis le 07/12 de s'exécuter hors de la recette ci-dessus, et ses mesures restent à refaire dans celle-ci. Le scénario de deux écrans du 07/12 (pilote de barre, récepteur D-Bus, 14 contrôles) est conservé hors dépôt, ignoré par git, dans `build-audit-screens/nested/` — `run.sh` à lancer, `scenario.py`, `driver/` — avec ses journaux et ses captures dans `build-audit-screens/evidence/` ; il attend une installation provisoire de l'arbre à vérifier dans `build-audit-screens/stage/` (`cmake --install <compilation> --prefix`).
 
 ---
 
