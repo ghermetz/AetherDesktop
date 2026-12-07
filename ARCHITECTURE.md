@@ -33,6 +33,8 @@
 | `aether-panel` | barre supérieure | construit et installé, **non démarré par la session** |
 | `aether-gallery` | galerie du design system | construit avec `BUILD_TESTING` seulement |
 
+Les trois fenêtres à la demande (`aether-launcher`, `aether-control-panel`, `aether-snap-layouts`) s'ouvrent sur l'écran de la barre du dock qui les demande : la barre transmet son écran (`--screen <nom>`, le nom que KWin donne à la sortie). Lancées par un raccourci clavier, sans argument, elles prennent l'écran que KWin déclare actif — celui de la fenêtre active ou celui qui est sous le pointeur — ; `Meta` seule passe par le dock, qui demande cet écran à KWin. Une surface layer-shell qui ne désigne pas d'écran va sur l'écran principal. Une fenêtre déjà ouverte sur un autre écran cède la place à celle qui est demandée ; une ouverte au clavier, qui ne désigne donc aucun écran, est fermée par n'importe quelle barre (`libraries/components/WindowScreen.h`).
+
 Répertoires présents mais vides (`.gitkeep`, hors build) : `services/` (4 sous-dossiers), `libraries/dbus`, `apps/files`, `apps/launcher`, `apps/system-monitor`, `shell/dashboard`, `shell/notifications`, `design/{icons (sauf le logo),mockups,themes,wallpapers}`.
 
 ## 3. Interfaces entre processus et avec le système
@@ -44,6 +46,7 @@ Répertoires présents mais vides (`.gitkeep`, hors build) : `services/` (4 sous
 | Fournie | D-Bus session `org.kde.StatusNotifierWatcher` (`/StatusNotifierWatcher`) | dock → applications à icône de notification ; le dock lit ensuite les propriétés `org.kde.StatusNotifierItem` de chaque élément |
 | Consommée | Wayland `org_kde_plasma_window_management` (liste des fenêtres) | KWin → dock |
 | Consommée | Wayland flou d'arrière-plan (`KWindowEffects::enableBlurBehind`), capture `org.kde.KWin.ScreenShot2`, scripts KWin, `org.kde.KGlobalAccel` | KWin → dock, `snap-layouts`, composants de verre |
+| Consommée | D-Bus session `org.kde.KWin` (`/KWin`) : `activeOutputName`, `showingDesktop`, `nextDesktop`, `previousDesktop` | KWin → dock, lanceur, panneau de configuration |
 | Consommée | Bus système : NetworkManager, BlueZ, UPower, logind, PipeWire / WirePlumber, MPRIS | → `SystemTrayBackend`, `SystemInfoHelper`, `StoreBackend` — par D-Bus **et** par outils en ligne de commande (`nmcli`, `bluetoothctl`, `wpctl`, `dnf`, `flatpak`, `snap`…) |
 | Consommée | Fichiers `.desktop` et protocole `Exec` | → `DesktopAppModel` (liste), `AppLauncher` (lancement) |
 

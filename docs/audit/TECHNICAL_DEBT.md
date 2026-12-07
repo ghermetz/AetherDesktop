@@ -11,6 +11,7 @@ Preuves détaillées et références ligne par ligne : `docs/aegis/work/2026-11-
 > **Statut après la passe de correction.**
 > **30/11, 15 commits (`0b0c73f` — détail dans `REFACTORING_REPORT.md`) — corrigés :** T01, T03, T05, S1 (textes), S2, S3, S6, R11, F1, F2, F3, F4, X3 (imports), X10, X11 (partiel), U1, U5, U8, V9, V10.
 > **04/12 (`0b56749`) — corrigés :** S5 (défaut mémoire du code arrivé après l'audit), F5 (`ARCHITECTURE.md` réécrit).
+> **07/12 (`82adf9e`) — S2 achevé :** le dock relève les instances par `pgrep -a` (motif ancré) et les termine par leur identifiant de processus ; `pkill` n'est plus utilisé. Raison : un `pkill` par motif, lancé juste avant une nouvelle instance, la tue aussi (`docs/testing/TEST_RESULTS.md` §8.2).
 > **Non traités :** T02 (verrouillage d'écran — nécessite une décision sur la session réelle), T04 et son complément du 04/12, T06, T07, T08, T09, S1 (info-bulles), R13, U11, les P1–P10, M1–M11, R1–R12 restants, la majorité des U/V, et F6, F8, F9 (documentation et licence).
 
 ## 1. Synthèse
