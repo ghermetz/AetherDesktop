@@ -6,6 +6,7 @@
 #include <LayerShellQt/Window>
 
 #include "ThemeIconProvider.h"
+#include "WindowScreen.h"
 
 int main(int argc, char *argv[])
 {
@@ -19,16 +20,22 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     addAetherQmlImportPath(engine, QStringLiteral("Aether.Launcher"));
     engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
+    // A layer-shell surface that names no screen opens on the primary one.
+    QPointer<QScreen> screen = screenForShellWindow(app.arguments());
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,
         &app,
-        [](QObject *obj, const QUrl &) {
+        [screen](QObject *obj, const QUrl &) {
             auto *window = qobject_cast<QQuickWindow *>(obj);
             if (!window) {
                 return;
             }
             if (auto *layerWindow = LayerShellQt::Window::get(window)) {
+                if (screen) {
+                    window->setScreen(screen);
+                    layerWindow->setScreen(screen);
+                }
                 layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
                 layerWindow->setAnchors(LayerShellQt::Window::Anchors(
                     LayerShellQt::Window::AnchorBottom

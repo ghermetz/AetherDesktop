@@ -19,6 +19,7 @@ target_link_libraries(aether-launcher PRIVATE
     Qt6::Gui
     Qt6::Quick
     Qt6::Qml
+    Qt6::DBus
     LayerShellQt::Interface
     aether_design_system
     aether_components

@@ -15,6 +15,7 @@
 #include "SnapController.h"
 #include "StoreBackend.h"
 #include "ThemeIconProvider.h"
+#include "WindowScreen.h"
 
 class TestShellControllers : public QObject
 {
@@ -193,6 +194,84 @@ private Q_SLOTS:
         QVERIFY(!re.match(QStringLiteral("tail -f /tmp/aether-launcher.log")).hasMatch());
         QVERIFY(!re.match(QStringLiteral("bash -c /opt/aether/bin/aether-launcher")).hasMatch());
         QVERIFY(!re.match(QStringLiteral("vim /home/user/shell/launcher/main.cpp")).hasMatch());
+    }
+
+    // The menu opened on the primary screen whatever the bar that was clicked.
+    void testShellWindowOpensOnTheNamedScreen()
+    {
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-launcher"),
+                                          QStringLiteral("--screen"), QStringLiteral("HDMI-A-2")}),
+                 QStringLiteral("HDMI-A-2"));
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-control-panel"),
+                                          QStringLiteral("--page=3"), QStringLiteral("--screen"), QStringLiteral("DP-1")}),
+                 QStringLiteral("DP-1"));
+
+        // A keyboard shortcut starts the window without a screen; an option without a value names none.
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-launcher")}), QString());
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-launcher"),
+                                          QStringLiteral("--screen")}), QString());
+
+        QCOMPARE(screenArguments(QStringLiteral("HDMI-A-2")),
+                 (QStringList{QStringLiteral("--screen"), QStringLiteral("HDMI-A-2")}));
+        QCOMPARE(screenArguments(QString()), QStringList());
+
+        // What a bar asks for is what is read back, with or without another argument before.
+        QCOMPARE(screenNameFromArguments(screenArguments(QStringLiteral("HDMI-A-2"))),
+                 QStringLiteral("HDMI-A-2"));
+        QCOMPARE(screenNameFromArguments(QStringList{QStringLiteral("--page=3")} + screenArguments(QStringLiteral("DP-1"))),
+                 QStringLiteral("DP-1"));
+
+        // The named screen, else the one KWin reports as active.
+        QCOMPARE(screenNameForShellWindow({QString(), QStringLiteral("--screen"), QStringLiteral("HDMI-A-2")},
+                                           QStringLiteral("HDMI-A-1")),
+                 QStringLiteral("HDMI-A-2"));
+        QCOMPARE(screenNameForShellWindow({QString()}, QStringLiteral("HDMI-A-1")), QStringLiteral("HDMI-A-1"));
+        QCOMPARE(screenNameForShellWindow({QString(), QStringLiteral("--screen")}, QStringLiteral("HDMI-A-1")),
+                 QStringLiteral("HDMI-A-1"));
+
+        // A name that no screen carries selects none: the compositor then chooses.
+        QCOMPARE(screenForShellWindow({QString(), QStringLiteral("--screen"), QStringLiteral("no-such-screen")},
+                                      QStringLiteral("no-such-screen")),
+                 nullptr);
+        QCOMPARE(screenNamed(QString()), nullptr);
+
+        // Without a window, no screen; with one, the name of its screen.
+        QWindow window;
+        QVERIFY(window.screen());
+        QCOMPARE(screenNameOf(nullptr), QString());
+        QCOMPARE(screenNameOf(&window), window.screen()->name());
+    }
+
+    // The bars of two screens: a second click closes the window of this screen; a window shown on
+    // the other screen gives way to the one requested here.
+    void testUtilityRunsOnTheScreenOfItsBar()
+    {
+        const QString launcher = QStringLiteral("/usr/local/bin/aether-launcher ");
+
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-2")},
+                                    QStringLiteral("HDMI-A-2")));
+        QVERIFY(!utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1")},
+                                     QStringLiteral("HDMI-A-2")));
+
+        // Started by a keyboard shortcut: the window names no screen and counts for every bar.
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher}, QStringLiteral("HDMI-A-1")));
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher}, QStringLiteral("HDMI-A-2")));
+
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1"),
+                                     QStringLiteral("72 ") + launcher + QStringLiteral("--screen HDMI-A-2")},
+                                    QStringLiteral("HDMI-A-2")));
+        QVERIFY(!utilityRunsOnScreen({}, QStringLiteral("HDMI-A-2")));
+
+        // A bar that could not name its screen closes any instance, as the only bar used to.
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1")}, QString()));
+        QVERIFY(!utilityRunsOnScreen({}, QString()));
+
+        // The bar asks with the arguments of the window it wants; an instance on another screen
+        // gives way to it, one on this screen is closed, one without a screen is closed too.
+        const QString asked = screenNameFromArguments(screenArguments(QStringLiteral("HDMI-A-2")));
+        QVERIFY(!utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1")}, asked));
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-2")}, asked));
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher}, asked));
     }
 
     void testSettingsBoundValuesReadFromTheFile()

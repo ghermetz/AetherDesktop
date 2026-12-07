@@ -12,6 +12,9 @@
 #include <QScreen>
 #include <QSet>
 #include <QTextStream>
+#include <csignal>
+
+#include "WindowScreen.h"
 
 DockController::DockController(QObject *parent)
     : QObject(parent)
@@ -26,12 +29,14 @@ DockController::DockController(QObject *parent)
 
 void DockController::toggleLauncher()
 {
-    openLauncher();
+    // KWin calls this for the Meta key alone, which concerns no bar in particular: the screen is the
+    // one of the active window, or the one under the pointer.
+    toggleUtilityProcess(QStringLiteral("aether-launcher"), screenArguments(kwinActiveOutputName()));
 }
 
 void DockController::toggleControlPanel()
 {
-    openControlPanel();
+    toggleUtilityProcess(QStringLiteral("aether-control-panel"), screenArguments(kwinActiveOutputName()));
 }
 
 QWindow *DockController::targetWindow() const
@@ -190,8 +195,31 @@ void DockController::applyLayerShell()
 
 QString DockController::utilityProcessPattern(const QString &executablePath)
 {
-    // POSIX class instead of "\s": the pattern is evaluated by pgrep/pkill (ERE), not by PCRE.
+    // POSIX class instead of "\s": the pattern is evaluated by pgrep (ERE), not by PCRE.
     return QStringLiteral("^") + QRegularExpression::escape(executablePath) + QStringLiteral("($|[[:space:]])");
+}
+
+// The command lines of the running instances of a utility, as `pgrep -a` lists them:
+// "process id executable arguments…".
+static QStringList utilityCommandLines(const QString &pattern)
+{
+    QProcess pgrep;
+    pgrep.start(QStringLiteral("pgrep"), {QStringLiteral("-a"), QStringLiteral("-f"), pattern});
+    if (!pgrep.waitForFinished(300) || pgrep.exitCode() != 0) {
+        return {};
+    }
+    const QString out = QString::fromLocal8Bit(pgrep.readAllStandardOutput());
+    return out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+}
+
+// Ends the processes `pgrep -a` listed: their id is the first field of each line. By id and not by
+// the pattern again: the instance started right after one on another screen gives way must not be
+// caught by a pkill still reading the process table. A process already gone needs nothing.
+static void terminateProcesses(const QStringList &commandLines)
+{
+    for (const QString &line : commandLines) {
+        ::kill(line.section(QLatin1Char(' '), 0, 0).toLong(), SIGTERM);
+    }
 }
 
 void DockController::toggleUtilityProcess(const QString &binaryName, const QStringList &args)
@@ -205,12 +233,12 @@ void DockController::toggleUtilityProcess(const QString &binaryName, const QStri
     // `pgrep -f` matches whole command lines: anchor to the exact executable path so that
     // unrelated processes that merely mention the name are never signalled.
     const QString pattern = utilityProcessPattern(exePath);
-    QProcess pgrep;
-    pgrep.start(QStringLiteral("pgrep"), {QStringLiteral("-f"), pattern});
-    if (pgrep.waitForFinished(300) && pgrep.exitCode() == 0) {
-        const QByteArray out = pgrep.readAllStandardOutput().trimmed();
-        if (!out.isEmpty()) {
-            QProcess::startDetached(QStringLiteral("pkill"), {QStringLiteral("-f"), pattern});
+    const QStringList running = utilityCommandLines(pattern);
+    if (!running.isEmpty()) {
+        terminateProcesses(running);
+        // The instance shown on this screen is closed. One shown on another screen gives way to
+        // the instance requested here.
+        if (utilityRunsOnScreen(running, screenNameFromArguments(args))) {
             return;
         }
     }
@@ -218,24 +246,27 @@ void DockController::toggleUtilityProcess(const QString &binaryName, const QStri
     QProcess::startDetached(exePath, args);
 }
 
+// Every bar names its own screen: the window opens on the screen the user clicked.
 void DockController::openLauncher()
 {
-    toggleUtilityProcess(QStringLiteral("aether-launcher"));
+    toggleUtilityProcess(QStringLiteral("aether-launcher"), screenArguments(screenNameOf(m_targetWindow)));
 }
 
 void DockController::openControlPanel()
 {
-    toggleUtilityProcess(QStringLiteral("aether-control-panel"));
+    toggleUtilityProcess(QStringLiteral("aether-control-panel"), screenArguments(screenNameOf(m_targetWindow)));
 }
 
 void DockController::openControlPanelPage(int page)
 {
-    toggleUtilityProcess(QStringLiteral("aether-control-panel"), {QStringLiteral("--page=%1").arg(page)});
+    toggleUtilityProcess(QStringLiteral("aether-control-panel"),
+                         QStringList{QStringLiteral("--page=%1").arg(page)}
+                             + screenArguments(screenNameOf(m_targetWindow)));
 }
 
 void DockController::openSnapLayouts()
 {
-    toggleUtilityProcess(QStringLiteral("aether-snap-layouts"));
+    toggleUtilityProcess(QStringLiteral("aether-snap-layouts"), screenArguments(screenNameOf(m_targetWindow)));
 }
 
 void DockController::positionPreviewWindow(QWindow *win, int iconCenterXInDock, int previewWidth, int edgeMargin, bool dockAtTop)

@@ -14,6 +14,7 @@ qt_add_qml_module(aether_components
         SystemTrayBackend.cpp
         ThemeIconProvider.h
         TrayIconPixmap.h
+        WindowScreen.h
     QML_FILES
         AetherButton.qml
         AetherCard.qml
