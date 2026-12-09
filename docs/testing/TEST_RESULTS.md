@@ -171,3 +171,9 @@ L'arbre qui servira à l'installation est conservé : `build-audit-screens/src/`
 **Sonde — arrêt d'un processus.** Un `pkill -f` par motif, lancé juste avant une nouvelle instance du même programme, tue cette instance : 6 fois sur 6. Le signal envoyé au seul identifiant connu la laisse vivre : 6 fois sur 6. D'où l'arrêt par identifiant dans le dock.
 
 **Ce que ce scénario a attrapé avant le commit.** Deux défauts du correctif lui-même, que les tests unitaires ne voyaient pas. La lecture de `--screen` sautait le premier élément de la liste : convention correcte pour une ligne de commande complète, fausse pour les arguments que le dock transmet, si bien que le menu ouvert sur l'autre écran était fermé au lieu d'être déplacé (le panneau, dont un autre argument précède, était épargné) — d'où le test « ce qu'une barre demande se relit ». Et l'arrêt par motif rattrapait la nouvelle instance.
+
+## 9. Bouton Démarrer et menu des icônes de notification (2026-12-09)
+
+Exécuté, `QT_QPA_PLATFORM=offscreen`, `build-audit-resume/` : 4 suites sur 4 réussies, dont 4 cas nouveaux dans `tst_shell_controllers` (basculement avec exécutable factice, course « le lanceur se ferme avant le relâchement », appui consommé une fois, ancrage du menu). Mutation : sans le correctif, deux cas échouent.
+
+**Non exécuté** : le clic réel sur le bouton Démarrer et l'ouverture du menu d'une icône de notification dans un compositeur (pas d'injection d'entrées disponible ici). À vérifier sur la session.
