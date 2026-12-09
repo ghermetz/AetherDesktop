@@ -12,6 +12,8 @@
 #include <QScreen>
 #include <QSet>
 #include <QTextStream>
+#include <QDateTime>
+#include <QTimer>
 #include <csignal>
 
 #include "WindowScreen.h"
@@ -66,7 +68,7 @@ void DockController::setFullWidth(bool fullWidth)
     }
     m_fullWidth = fullWidth;
     Q_EMIT fullWidthChanged();
-    applyLayerShell();
+    scheduleLayerShellUpdate();
 }
 
 bool DockController::centered() const
@@ -95,7 +97,7 @@ void DockController::setReserveSpace(bool reserve)
     }
     m_reserveSpace = reserve;
     Q_EMIT reserveSpaceChanged();
-    applyLayerShell();
+    scheduleLayerShellUpdate();
 }
 
 int DockController::pillWidth() const
@@ -111,7 +113,7 @@ void DockController::setPillWidth(int width)
     m_pillWidth = width;
     Q_EMIT pillWidthChanged();
     if (!m_fullWidth) {
-        applyLayerShell();
+        scheduleLayerShellUpdate();
     }
 }
 
@@ -122,7 +124,7 @@ void DockController::setBarHeight(int height)
     if (m_barHeight == clamped) return;
     m_barHeight = clamped;
     Q_EMIT barHeightChanged();
-    applyLayerShell();
+    scheduleLayerShellUpdate();
 }
 
 int DockController::sideMargin() const { return m_sideMargin; }
@@ -132,7 +134,7 @@ void DockController::setSideMargin(int margin)
     if (m_sideMargin == clamped) return;
     m_sideMargin = clamped;
     Q_EMIT sideMarginChanged();
-    applyLayerShell();
+    scheduleLayerShellUpdate();
 }
 
 QString DockController::position() const { return m_position; }
@@ -142,10 +144,26 @@ void DockController::setPosition(const QString &position)
     if (m_position == norm) return;
     m_position = norm;
     Q_EMIT positionChanged();
-    applyLayerShell();
+    scheduleLayerShellUpdate();
 }
 
-void DockController::applyLayerShell()
+void DockController::scheduleLayerShellUpdate()
+{
+    if (!m_targetWindow || !m_targetWindow->isVisible()) {
+        applyLayerShell(false);
+        return;
+    }
+    if (m_layerUpdateScheduled) {
+        return;
+    }
+    m_layerUpdateScheduled = true;
+    QTimer::singleShot(30, this, [this]() {
+        m_layerUpdateScheduled = false;
+        applyLayerShell(true);
+    });
+}
+
+void DockController::applyLayerShell(bool allowRemap)
 {
     if (!m_targetWindow) {
         return;
@@ -156,40 +174,59 @@ void DockController::applyLayerShell()
         return;
     }
 
+    const bool isTop = (m_position == QStringLiteral("top"));
+    const LayerShellQt::Window::Anchor edgeAnchor = isTop
+        ? LayerShellQt::Window::AnchorTop
+        : LayerShellQt::Window::AnchorBottom;
+    const int screenWidth = m_targetWindow->screen()
+        ? m_targetWindow->screen()->geometry().width()
+        : 1920;
+
+    const LayerShellQt::Window::Anchors newAnchors = m_fullWidth
+        ? LayerShellQt::Window::Anchors(edgeAnchor | LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight)
+        : LayerShellQt::Window::Anchors(edgeAnchor);
+    const int edgeMargin = 6; // pill and bar alike: the pill sat 4 px higher than the bar
+    const QMargins newMargins = m_fullWidth
+        ? QMargins(m_sideMargin, isTop ? edgeMargin : 0, m_sideMargin, isTop ? 0 : edgeMargin)
+        : QMargins(0, isTop ? edgeMargin : 0, 0, isTop ? 0 : edgeMargin);
+    const int newHeight = m_fullWidth ? m_barHeight : qMax(56, m_barHeight + 8);
+    const int newWidth = m_fullWidth
+        ? qMax(320, screenWidth - m_sideMargin * 2)
+        : qBound(220, m_pillWidth, qMax(320, screenWidth - 24));
+    // KWin reserves the zone plus the margin on that edge, so the margin must not be counted again here:
+    // the zone is the bar's height and a small gap, which is all that separates a maximized window from it.
+    const int newExclusiveZone = m_reserveSpace ? (newHeight + 2) : 0;
+
+    // On KWin Wayland (zwlr_layer_shell_v1), changing anchors or switching between full-width
+    // and pill sizing on an already-mapped surface requires hiding and re-showing so the
+    // compositor re-creates the layer surface cleanly with the new anchors and dimensions.
+    const bool needsRemap = allowRemap && m_targetWindow->isVisible()
+        && (layerWindow->anchors() != newAnchors
+            || layerWindow->margins() != newMargins
+            || layerWindow->exclusionZone() != newExclusiveZone
+            || m_targetWindow->height() != newHeight);
+    // A width change alone (the pill follows its content) is a plain resize of a surface anchored to one
+    // edge: no hide and show, which dropped the reserved area on KWin when they came in quick succession.
+
+    if (needsRemap) {
+        m_targetWindow->hide();
+    }
+
     layerWindow->setLayer(LayerShellQt::Window::LayerTop);
     layerWindow->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
     layerWindow->setScope(QStringLiteral("aether-dock"));
     if (m_targetWindow->screen()) {
         layerWindow->setScreen(m_targetWindow->screen());
     }
+    layerWindow->setAnchors(newAnchors);
+    layerWindow->setMargins(newMargins);
+    layerWindow->setExclusiveEdge(edgeAnchor);
+    layerWindow->setExclusiveZone(newExclusiveZone);
+    m_targetWindow->setHeight(newHeight);
+    m_targetWindow->setWidth(newWidth);
 
-    const bool isTop = (m_position == QStringLiteral("top"));
-    const LayerShellQt::Window::Anchor edgeAnchor = isTop
-        ? LayerShellQt::Window::AnchorTop
-        : LayerShellQt::Window::AnchorBottom;
-
-    if (m_fullWidth) {
-        const int edgeMargin = 6;
-        const int screenWidth = m_targetWindow->screen()
-            ? m_targetWindow->screen()->geometry().width()
-            : 1920;
-        layerWindow->setAnchors(LayerShellQt::Window::Anchors(
-            edgeAnchor
-            | LayerShellQt::Window::AnchorLeft
-            | LayerShellQt::Window::AnchorRight));
-        layerWindow->setMargins(QMargins(m_sideMargin, isTop ? edgeMargin : 0, m_sideMargin, isTop ? 0 : edgeMargin));
-        layerWindow->setExclusiveEdge(edgeAnchor);
-        layerWindow->setExclusiveZone(m_reserveSpace ? (m_barHeight + edgeMargin) : 0);
-        m_targetWindow->setHeight(m_barHeight);
-        m_targetWindow->setWidth(qMax(320, screenWidth - m_sideMargin * 2));
-    } else {
-        const int dockHeight = qMax(56, m_barHeight + 8);
-        layerWindow->setAnchors(edgeAnchor);
-        layerWindow->setMargins(QMargins(0, isTop ? 10 : 0, 0, isTop ? 0 : 10));
-        layerWindow->setExclusiveEdge(edgeAnchor);
-        layerWindow->setExclusiveZone(m_reserveSpace ? (dockHeight + 10) : 0);
-        m_targetWindow->setHeight(dockHeight);
-        m_targetWindow->setWidth(m_pillWidth);
+    if (needsRemap) {
+        m_targetWindow->show();
     }
 }
 
@@ -199,17 +236,34 @@ QString DockController::utilityProcessPattern(const QString &executablePath)
     return QStringLiteral("^") + QRegularExpression::escape(executablePath) + QStringLiteral("($|[[:space:]])");
 }
 
-// The command lines of the running instances of a utility, as `pgrep -a` lists them:
-// "process id executable arguments…".
+// The command lines of the running instances of a utility, in the form `pgrep -a` printed:
+// "process id executable arguments…". Read from /proc: `pgrep -f` took 80 to 460 ms on a loaded
+// session, longer than the 300 ms the dock could afford to wait on its GUI thread, and a timeout
+// made a running utility look closed (the click then opened a second one instead of closing it).
 static QStringList utilityCommandLines(const QString &pattern)
 {
-    QProcess pgrep;
-    pgrep.start(QStringLiteral("pgrep"), {QStringLiteral("-a"), QStringLiteral("-f"), pattern});
-    if (!pgrep.waitForFinished(300) || pgrep.exitCode() != 0) {
-        return {};
+    const QRegularExpression re(pattern);
+    QStringList found;
+    const QStringList pids = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    const qint64 self = QCoreApplication::applicationPid();
+    for (const QString &pid : pids) {
+        bool isPid = false;
+        const qint64 id = pid.toLongLong(&isPid);
+        if (!isPid || id == self) {
+            continue;
+        }
+        QFile file(QStringLiteral("/proc/") + pid + QStringLiteral("/cmdline"));
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue; // gone since the listing, or not ours to read
+        }
+        QByteArray raw = file.read(4096);
+        raw.replace('\0', ' ');
+        const QString commandLine = QString::fromLocal8Bit(raw).trimmed();
+        if (!commandLine.isEmpty() && re.match(commandLine).hasMatch()) {
+            found.append(pid + QLatin1Char(' ') + commandLine);
+        }
     }
-    const QString out = QString::fromLocal8Bit(pgrep.readAllStandardOutput());
-    return out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    return found;
 }
 
 // Ends the processes `pgrep -a` listed: their id is the first field of each line. By id and not by
@@ -219,6 +273,36 @@ static void terminateProcesses(const QStringList &commandLines)
 {
     for (const QString &line : commandLines) {
         ::kill(line.section(QLatin1Char(' '), 0, 0).toLong(), SIGTERM);
+    }
+}
+
+QPoint DockController::barMenuAnchor(int localX) const
+{
+    if (!m_targetWindow || !m_targetWindow->screen()) {
+        return {localX, 0};
+    }
+    const QRect screen = m_targetWindow->screen()->geometry();
+    const bool isTop = (m_position == QStringLiteral("top"));
+    const int edgeMargin = 6; // same margin as applyLayerShell()
+    const int left = m_fullWidth ? screen.x() + m_sideMargin
+                                 : screen.x() + (screen.width() - m_targetWindow->width()) / 2;
+    const int y = isTop ? screen.y() + edgeMargin + m_targetWindow->height()
+                        : screen.y() + screen.height() - edgeMargin - m_targetWindow->height();
+    return {left + localX, y};
+}
+
+void DockController::snapshotUtility(const QString &binaryName)
+{
+    const QString exePath = QDir(QCoreApplication::applicationDirPath()).filePath(binaryName);
+    m_pressSnapshots.insert(binaryName, {utilityCommandLines(utilityProcessPattern(exePath)),
+                                         QDateTime::currentMSecsSinceEpoch()});
+}
+
+void DockController::notePointerPress()
+{
+    for (const QString &name : {QStringLiteral("aether-launcher"), QStringLiteral("aether-control-panel"),
+                                QStringLiteral("aether-snap-layouts")}) {
+        snapshotUtility(name);
     }
 }
 
@@ -234,13 +318,22 @@ void DockController::toggleUtilityProcess(const QString &binaryName, const QStri
     // unrelated processes that merely mention the name are never signalled.
     const QString pattern = utilityProcessPattern(exePath);
     const QStringList running = utilityCommandLines(pattern);
+
+    // The utility was open when the button was pressed but closed itself on losing focus before the
+    // click ended: that click means "close", not "open it again".
+    QStringList seen = running;
+    const PressSnapshot snapshot = m_pressSnapshots.take(binaryName);
+    if (seen.isEmpty() && QDateTime::currentMSecsSinceEpoch() - snapshot.takenAtMs < 2000) {
+        seen = snapshot.commandLines;
+    }
+
     if (!running.isEmpty()) {
         terminateProcesses(running);
-        // The instance shown on this screen is closed. One shown on another screen gives way to
-        // the instance requested here.
-        if (utilityRunsOnScreen(running, screenNameFromArguments(args))) {
-            return;
-        }
+    }
+    // The instance shown on this screen is closed. One shown on another screen gives way to
+    // the instance requested here.
+    if (!seen.isEmpty() && utilityRunsOnScreen(seen, screenNameFromArguments(args))) {
+        return;
     }
 
     QProcess::startDetached(exePath, args);
@@ -328,6 +421,27 @@ void DockController::toggleShowDesktop()
     if (kwin.isValid()) {
         const bool showing = kwin.property("showingDesktop").toBool();
         kwin.asyncCall(QStringLiteral("showDesktop"), !showing);
+    }
+}
+
+void DockController::toggleOverview()
+{
+    invokeKWinShortcut(QStringLiteral("Overview"));
+}
+
+void DockController::showAllWindows()
+{
+    invokeKWinShortcut(QStringLiteral("ExposeAll"));
+}
+
+void DockController::invokeKWinShortcut(const QString &action)
+{
+    // KWin hosts the global shortcut daemon: invoking one of its actions is the documented way to
+    // toggle an effect from another process, and it follows the user's own shortcut configuration.
+    QDBusInterface accel(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kwin"),
+                         QStringLiteral("org.kde.kglobalaccel.Component"));
+    if (accel.isValid()) {
+        accel.asyncCall(QStringLiteral("invokeShortcut"), action);
     }
 }
 

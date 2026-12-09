@@ -157,16 +157,17 @@ Window {
                                     Text {
                                         Layout.fillWidth: true
                                         text: wCard.modelData.title
+                                        textFormat: Text.PlainText
                                         font.family: Theme.typography.familyUi; font.pixelSize: 11
                                         font.weight: wCard.modelData.isActive ? Font.DemiBold : Font.Normal
                                         color: Theme.colors.textPrimary; elide: Text.ElideRight
                                     }
                                     Rectangle {
                                         implicitWidth: 18; implicitHeight: 18; radius: Theme.radius.xs
-                                        color: wCloseMouse.containsMouse ? "#EF4444" : "transparent"
+                                        color: wCloseMouse.containsMouse ? Theme.colors.statusDanger : "transparent"
                                         Text {
                                             anchors.centerIn: parent; text: "✕"; font.pixelSize: 9
-                                            color: wCloseMouse.containsMouse ? "#FFFFFF" : Theme.colors.textSecondary
+                                            color: wCloseMouse.containsMouse ? Theme.colors.textOnAccent : Theme.colors.textSecondary
                                         }
                                         MouseArea {
                                             id: wCloseMouse
@@ -269,19 +270,32 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale()
-            dock.timeString = fr.toString(now, "HH:mm")
-            dock.dateString = fr.toString(now, "dd/MM/yyyy")
+            // The session's own formats (24 h or AM/PM, order of the date), not a fixed French layout.
+            var loc = Qt.locale()
+            dock.timeString = loc.toString(now, loc.timeFormat(Locale.ShortFormat))
+            dock.dateString = loc.toString(now, loc.dateFormat(Locale.ShortFormat))
         }
     }
+    // --pill and --distro-logo only choose the state the dock starts in. The first change made in the
+    // settings takes over, on every screen: otherwise a dock started with a flag ignored the settings
+    // window for the whole session.
+    property bool pillFlagActive: typeof initialFullWidth !== "undefined" && !initialFullWidth
+    property bool logoFlagActive: typeof initialUseDistroLogo !== "undefined" && initialUseDistroLogo
+
+    Connections {
+        target: AetherSettings
+        function onDockFullWidthChanged() { dock.pillFlagActive = false }
+        function onUseDistroLogoChanged() { dock.logoFlagActive = false }
+    }
+
 
     DockController {
         id: controller
         targetWindow: dock
-        fullWidth: (typeof initialFullWidth !== "undefined" && !initialFullWidth) ? false : AetherSettings.dockFullWidth
+        fullWidth: dock.pillFlagActive ? false : AetherSettings.dockFullWidth
         centered: AetherSettings.dockCentered
         reserveSpace: typeof initialReserveSpace !== "undefined" ? initialReserveSpace : false
-        useDistroLogo: (typeof initialUseDistroLogo !== "undefined" && initialUseDistroLogo) ? true : AetherSettings.useDistroLogo
+        useDistroLogo: dock.logoFlagActive ? true : AetherSettings.useDistroLogo
         barHeight: AetherSettings.dockHeight
         sideMargin: AetherSettings.dockSideMargin
         position: AetherSettings.dockPosition
@@ -316,8 +330,8 @@ Window {
                     implicitHeight: 40
                     radius: Theme.radius.pill
                     color: leftStartMouse.containsMouse
-                        ? Qt.rgba(59 / 255, 130 / 255, 246 / 255, 0.42)
-                        : Qt.rgba(59 / 255, 130 / 255, 246 / 255, 0.24)
+                        ? Qt.alpha(Theme.colors.accentPrimary, 0.42)
+                        : Qt.alpha(Theme.colors.accentPrimary, 0.24)
                     border.width: 1
                     border.color: leftStartMouse.containsMouse ? Theme.colors.accentHover : Theme.colors.glassBorder
                     scale: leftStartMouse.containsMouse ? 1.08 : 1.0
@@ -343,6 +357,7 @@ Window {
                         id: leftStartMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        onPressed: controller.notePointerPress()
                         onClicked: controller.openLauncher()
                     }
                     Controls.ToolTip {
@@ -384,7 +399,14 @@ Window {
                         id: activityMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: controller.nextDesktop()
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: function(mouse) {
+                            if (mouse.button === Qt.RightButton) {
+                                controller.showAllWindows()
+                            } else {
+                                controller.toggleOverview()
+                            }
+                        }
                         onWheel: function(wheel) {
                             if (wheel.angleDelta.y > 0) {
                                 controller.previousDesktop()
@@ -395,7 +417,7 @@ Window {
                     }
                     Controls.ToolTip {
                         visible: activityMouse.containsMouse
-                        text: qsTr("Changer de bureau virtuel")
+                        text: qsTr("Vue d'ensemble des fenêtres (clic droit : tous les bureaux, molette : changer de bureau)")
                         delay: 250
                         popupType: Controls.Popup.Window
                     }
@@ -429,6 +451,7 @@ Window {
                         id: snapBtnMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        onPressed: controller.notePointerPress()
                         onClicked: controller.openSnapLayouts()
                     }
                     Controls.ToolTip {
@@ -444,9 +467,13 @@ Window {
             RowLayout {
                 id: pillContent
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.horizontalCenter: (!controller.fullWidth || controller.centered) ? parent.horizontalCenter : undefined
-                anchors.left: (controller.fullWidth && !controller.centered) ? leftActions.right : undefined
-                anchors.leftMargin: Theme.spacing.md
+                // Placed by x and width, never by two competing horizontal anchors: with left and
+                // horizontalCenter set at once while the mode switched, the anchors fixed a width that
+                // stayed after they were removed, and the layout then spread the icons over the whole bar.
+                readonly property bool centerInBar: !controller.fullWidth || controller.centered
+                width: implicitWidth
+                x: centerInBar ? Math.round((parent.width - width) / 2)
+                               : leftActions.x + leftActions.width + Theme.spacing.md
                 spacing: Theme.spacing.xs
 
                 // Start + Separator only shown inside pill when in Floating Pill mode
@@ -459,8 +486,8 @@ Window {
                         implicitHeight: 40
                         radius: Theme.radius.pill
                         color: pillStartMouse.containsMouse
-                            ? Qt.rgba(59 / 255, 130 / 255, 246 / 255, 0.42)
-                            : Qt.rgba(59 / 255, 130 / 255, 246 / 255, 0.24)
+                            ? Qt.alpha(Theme.colors.accentPrimary, 0.42)
+                            : Qt.alpha(Theme.colors.accentPrimary, 0.24)
                         border.width: 1
                         border.color: pillStartMouse.containsMouse ? Theme.colors.accentHover : Theme.colors.glassBorder
                         scale: pillStartMouse.containsMouse ? 1.08 : 1.0
@@ -489,6 +516,7 @@ Window {
                             id: pillStartMouse
                             anchors.fill: parent
                             hoverEnabled: true
+                            onPressed: controller.notePointerPress()
                             onClicked: controller.openLauncher()
                         }
                     }
@@ -518,6 +546,8 @@ Window {
                             ? windowTracker.windowsForApp(dockItem.modelData.id, dockItem.modelData.cmds)
                             : []
                         readonly property bool isRunning: dockItem.openWindows.length > 0
+                        readonly property bool isFocused: dockItem.openWindows.some(function(w) { return w.isActive })
+                        readonly property bool needsAttention: dockItem.openWindows.some(function(w) { return w.demandsAttention })
                         readonly property bool isHovered: itemMouse.containsMouse
 
                         // Only show subtle hover background (no permanent square around open apps)
@@ -535,8 +565,7 @@ Window {
                             width: dockItem.iconPx
                             height: dockItem.iconPx
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.top: parent.top
-                            anchors.topMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
                             sourceSize: Qt.size(48, 48)
                             source: "image://theme/" + dockItem.modelData.icon
                             fillMode: Image.PreserveAspectFit
@@ -549,16 +578,20 @@ Window {
                             }
                         }
 
-                        // Single indicator: glowing bottom pill ONLY when the app is actually open
+                        // Running indicator, shared with the unpinned entries: accent when focused,
+                        // warning when a window asks for attention, wider when several windows are open.
                         Rectangle {
                             visible: dockItem.isRunning
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 2
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: dockItem.openWindows.length > 1 ? 22 : 14
+                            width: (dockItem.isFocused ? 18 : 10) + (dockItem.openWindows.length > 1 ? 6 : 0)
                             height: 3
                             radius: Theme.radius.pill
-                            color: Theme.colors.accentPrimary
+                            color: dockItem.needsAttention ? Theme.colors.statusWarning
+                                 : (dockItem.isFocused ? Theme.colors.accentPrimary : Theme.colors.textPrimary)
+                            opacity: (dockItem.isFocused || dockItem.needsAttention) ? 1.0 : 0.65
+                            Behavior on width { NumberAnimation { duration: Theme.motion.fast; easing.type: Easing.OutCubic } }
                         }
 
                         // Notification count badge (Unity LauncherEntry / D-Bus Notifications)
@@ -574,7 +607,7 @@ Window {
                             implicitWidth: Math.max(16, pinnedBadgeTxt.implicitWidth + 6)
                             implicitHeight: 16
                             radius: Theme.radius.pill
-                            color: "#EF4444"
+                            color: Theme.colors.statusDanger
                             border.width: 1
                             border.color: Qt.rgba(0, 0, 0, 0.35)
                             Text {
@@ -584,7 +617,7 @@ Window {
                                 font.family: Theme.typography.familyUi
                                 font.pixelSize: 9
                                 font.weight: Font.Bold
-                                color: "#FFFFFF"
+                                color: Theme.colors.textOnAccent
                             }
                         }
 
@@ -647,6 +680,13 @@ Window {
                             text: dockItem.modelData.label
                             delay: 200
                             popupType: Controls.Popup.Window
+                            contentItem: Text {
+                                text: dockItem.modelData.label
+                                textFormat: Text.PlainText // content from other programs: never rich text
+                                font.family: Theme.typography.familyUi
+                                font.pixelSize: Theme.typography.captionSize
+                                color: Theme.colors.textPrimary
+                            }
                         }
                     }
                 }
@@ -673,14 +713,13 @@ Window {
                         color: openWinMouse.containsMouse ? Theme.colors.bgHover : "transparent"
 
                         Accessible.role: Accessible.Button
-                        Accessible.name: openWinItem.modelData.title
+                        Accessible.name: openWinItem.modelData.appName
 
                         Image {
                             width: openWinItem.iconPx
                             height: openWinItem.iconPx
                             anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.top: parent.top
-                            anchors.topMargin: 4
+                            anchors.verticalCenter: parent.verticalCenter
                             sourceSize: Qt.size(48, 48)
                             source: "image://theme/" + openWinItem.modelData.iconName
                             fillMode: Image.PreserveAspectFit
@@ -706,7 +745,7 @@ Window {
                             implicitWidth: Math.max(16, openBadgeTxt.implicitWidth + 6)
                             implicitHeight: 16
                             radius: Theme.radius.pill
-                            color: "#EF4444"
+                            color: Theme.colors.statusDanger
                             border.width: 1
                             border.color: Qt.rgba(0, 0, 0, 0.35)
                             Text {
@@ -716,7 +755,7 @@ Window {
                                 font.family: Theme.typography.familyUi
                                 font.pixelSize: 9
                                 font.weight: Font.Bold
-                                color: "#FFFFFF"
+                                color: Theme.colors.textOnAccent
                             }
                         }
 
@@ -724,11 +763,13 @@ Window {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 2
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: openWinItem.modelData.isActive ? 18 : 10
+                            width: (openWinItem.modelData.isActive ? 18 : 10) + (openWinItem.modelData.windowCount > 1 ? 6 : 0)
                             height: 3
                             radius: Theme.radius.pill
-                            color: openWinItem.modelData.isActive ? Theme.colors.accentPrimary : Theme.colors.textPrimary
-                            opacity: openWinItem.modelData.isActive ? 1.0 : 0.65
+                            color: openWinItem.modelData.demandsAttention ? Theme.colors.statusWarning
+                                 : (openWinItem.modelData.isActive ? Theme.colors.accentPrimary : Theme.colors.textPrimary)
+                            opacity: (openWinItem.modelData.isActive || openWinItem.modelData.demandsAttention) ? 1.0 : 0.65
+                            Behavior on width { NumberAnimation { duration: Theme.motion.fast; easing.type: Easing.OutCubic } }
                         }
 
                         MouseArea {
@@ -748,7 +789,7 @@ Window {
                                 if (mouse.button === Qt.RightButton) {
                                     openWinMenu.popup()
                                 } else {
-                                    windowTracker.activateOrMinimize(openWinItem.modelData.windowIndex)
+                                    openWinItem.toggle()
                                 }
                             }
                         }
@@ -758,13 +799,14 @@ Window {
                             popupType: Controls.Popup.Window
                             Controls.MenuItem {
                                 text: qsTr("Afficher / Réduire")
-                                onTriggered: windowTracker.activateOrMinimize(openWinItem.modelData.windowIndex)
+                                onTriggered: openWinItem.toggle()
                             }
                             Controls.MenuItem {
                                 text: qsTr("Épingler à la barre des tâches")
+                                enabled: openWinItem.modelData.appId.length > 0
                                 onTriggered: {
                                     var appId = openWinItem.modelData.appId
-                                    var label = openWinItem.modelData.title.length > 0 ? openWinItem.modelData.title : appId
+                                    var label = openWinItem.modelData.appName.length > 0 ? openWinItem.modelData.appName : appId
                                     var icon = openWinItem.modelData.iconName
                                     Qt.callLater(function() {
                                         AetherSettings.pinApp(appId, label, icon, [appId])
@@ -780,11 +822,14 @@ Window {
                             }
                         }
 
-                        Controls.ToolTip {
-                            visible: false
-                            text: openWinItem.modelData.title.length > 0 ? openWinItem.modelData.title : openWinItem.modelData.appId
-                            delay: 200
-                            popupType: Controls.Popup.Window
+                        // Grouped entry: a click minimizes the focused window of the application,
+                        // or brings back the one seen last. Windows without an application id stay single.
+                        function toggle() {
+                            if (openWinItem.modelData.appId.length > 0) {
+                                windowTracker.activateAppWindow(openWinItem.modelData.appId, [openWinItem.modelData.appId])
+                            } else {
+                                windowTracker.activateOrMinimize(openWinItem.modelData.windowIndex)
+                            }
                         }
                     }
                 }
@@ -800,18 +845,72 @@ Window {
                         color: Theme.colors.glassBorder
                     }
 
-                    AetherButton {
-                        implicitHeight: 28
-                        text: qsTr("Barre")
-                        variant: AetherButton.Variant.Ghost
-                        onClicked: controller.fullWidth = true
+                    // Notifications: same entry and badge as the full bar.
+                    Rectangle {
+                        implicitWidth: pillNotifRow.implicitWidth + Theme.spacing.sm * 2
+                        implicitHeight: 32
+                        radius: Theme.radius.sm
+                        color: pillNotifMouse.containsMouse ? Theme.colors.bgHover : "transparent"
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Notifications")
+
+                        RowLayout {
+                            id: pillNotifRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            TrayIcon {
+                                iconName: trayBackend.doNotDisturb ? "notifications-disabled-symbolic" : "notifications-symbolic"
+                                iconSize: 16
+                                tintColor: trayBackend.doNotDisturb ? Theme.colors.textSecondary : Theme.colors.textPrimary
+                            }
+                            Rectangle {
+                                visible: trayBackend.notificationCount > 0
+                                implicitWidth: 16
+                                implicitHeight: 16
+                                radius: Theme.radius.pill
+                                color: Theme.colors.accentPrimary
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: trayBackend.notificationCount > 99 ? "99+" : trayBackend.notificationCount.toString()
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: 9
+                                    font.weight: Font.Bold
+                                    color: Theme.colors.textOnAccent
+                                }
+                            }
+                        }
+
+                        MouseArea {
+                            id: pillNotifMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onPressed: controller.notePointerPress()
+                            onClicked: controller.openControlPanelPage(2)
+                        }
                     }
 
-                    AetherButton {
-                        implicitHeight: 28
-                        text: qsTr("✕")
-                        variant: AetherButton.Variant.Ghost
-                        onClicked: Qt.quit()
+                    // Time only: the pill is narrow; the date is one click away in the calendar page.
+                    MouseArea {
+                        // Padding on the left only: the pill already adds its own on the right, and an extra
+                        // one made the content sit 8 px further from the right edge than from the left.
+                        implicitWidth: pillClock.implicitWidth + Theme.spacing.sm
+                        implicitHeight: 32
+                        hoverEnabled: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: dock.timeString + " " + dock.dateString
+                        onPressed: controller.notePointerPress()
+                        onClicked: controller.openControlPanelPage(5)
+
+                        Text {
+                            id: pillClock
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: dock.timeString
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.captionSize
+                            font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
                     }
                 }
             }
@@ -866,7 +965,9 @@ Window {
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     onClicked: function(mouse) {
-                                        var pt = sniItem.mapToGlobal(mouse.x, mouse.y)
+                                        // Screen coordinates, not the bar's own: the application opens its menu there.
+                                        var local = sniItem.mapToItem(null, sniItem.width / 2, 0)
+                                        var pt = controller.barMenuAnchor(Math.round(local.x))
                                         if (mouse.button === Qt.RightButton || sniItem.modelData.itemIsMenu) {
                                             trayBackend.contextMenuTrayItem(sniItem.modelData.service, sniItem.modelData.path, Math.round(pt.x), Math.round(pt.y))
                                         } else {
@@ -878,8 +979,22 @@ Window {
                                 Controls.ToolTip {
                                     visible: sniMouse.containsMouse
                                     text: sniItem.modelData.title
-                                    delay: 200
+                                    delay: 120
                                     popupType: Controls.Popup.Window
+                                    contentItem: Text {
+                                        text: sniItem.modelData.title
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.typography.familyUi
+                                        font.pixelSize: Theme.typography.captionSize
+                                        font.weight: Font.Medium
+                                        color: Theme.colors.textPrimary
+                                    }
+                                    background: Rectangle {
+                                        radius: Theme.radius.xs
+                                        color: Theme.colors.bgElevated
+                                        border.width: 1
+                                        border.color: Theme.colors.glassBorder
+                                    }
                                 }
                             }
                         }
@@ -932,6 +1047,13 @@ Window {
                                 text: trayBackend.networkLabel
                                 delay: 200
                                 popupType: Controls.Popup.Window
+                                contentItem: Text {
+                                    text: trayBackend.networkLabel
+                                    textFormat: Text.PlainText // content from other programs: never rich text
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textPrimary
+                                }
                             }
                         }
 
@@ -1126,6 +1248,7 @@ Window {
                         id: drawerBtnMouse
                         anchors.fill: parent
                         hoverEnabled: true
+                        onPressed: controller.notePointerPress()
                         onClicked: controller.openControlPanel()
                     }
                     Controls.ToolTip {
