@@ -77,9 +77,9 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale()
-            panel.timeText = fr.toString(now, "HH:mm")
-            panel.dateText = fr.toString(now, "dddd d MMMM yyyy")
+            var loc = Qt.locale()
+            panel.timeText = loc.toString(now, loc.timeFormat(Locale.ShortFormat))
+            panel.dateText = loc.toString(now, loc.dateFormat(Locale.LongFormat))
         }
     }
 
@@ -141,6 +141,28 @@ Window {
                                 name: railBtn.modelData.icon
                                 size: 18
                                 color: panel.currentPage === railBtn.modelData.page ? Theme.colors.textOnAccent : Theme.colors.textPrimary
+                            }
+
+                            // Unread notification counter on the rail icon
+                            Rectangle {
+                                visible: railBtn.modelData.page === 2 && trayBackend.notificationCount > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.topMargin: -2
+                                anchors.rightMargin: -2
+                                implicitWidth: Math.max(16, railNotifTxt.implicitWidth + 6)
+                                implicitHeight: 16
+                                radius: Theme.radius.pill
+                                color: Theme.colors.statusDanger
+                                Text {
+                                    id: railNotifTxt
+                                    anchors.centerIn: parent
+                                    text: trayBackend.notificationCount > 99 ? "99+" : trayBackend.notificationCount.toString()
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: 9
+                                    font.weight: Font.Bold
+                                    color: Theme.colors.textOnAccent
+                                }
                             }
 
                             MouseArea {
@@ -211,7 +233,6 @@ Window {
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                anchors.margins: Theme.spacing.lg
                 Layout.margins: Theme.spacing.lg
                 spacing: Theme.spacing.md
 
@@ -281,14 +302,109 @@ Window {
                     color: Theme.colors.textSecondary
                 }
 
-                // Page 0: Deepin 3x4 Grid
-                GridLayout {
+                // Page 0: Recent Notifications summary + Deepin 3x4 Grid
+                ColumnLayout {
                     visible: panel.currentPage === 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    columns: 3
-                    columnSpacing: 1
-                    rowSpacing: 1
+                    spacing: Theme.spacing.sm
+
+                    // Live notifications summary directly visible when opening the right panel
+                    AetherCard {
+                        visible: trayBackend.notificationCount > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: homeNotifCol.implicitHeight + Theme.spacing.md * 2
+                        elevated: true
+
+                        ColumnLayout {
+                            id: homeNotifCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                AetherIcon {
+                                    name: "notifications"
+                                    size: 14
+                                    color: Theme.colors.accentPrimary
+                                }
+                                Text {
+                                    text: qsTr("Notifications (%1)").arg(trayBackend.notificationCount)
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: Theme.typography.captionSize
+                                    font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                }
+                                Item { Layout.fillWidth: true }
+                                AetherButton {
+                                    implicitHeight: 22
+                                    text: qsTr("Voir tout")
+                                    variant: AetherButton.Variant.Ghost
+                                    onClicked: panel.currentPage = 2
+                                }
+                            }
+
+                            Repeater {
+                                model: Math.min(2, trayBackend.notifications.length)
+                                delegate: Rectangle {
+                                    id: previewRow
+                                    required property int index
+                                    readonly property var item: trayBackend.notifications[previewRow.index]
+                                    Layout.fillWidth: true
+                                    implicitHeight: 34
+                                    radius: Theme.radius.xs
+                                    color: previewMouse.containsMouse ? Theme.colors.bgHover : Theme.colors.bgSurface
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.spacing.xs
+                                        anchors.rightMargin: Theme.spacing.xs
+                                        spacing: Theme.spacing.xs
+
+                                        Rectangle {
+                                            implicitWidth: 3
+                                            implicitHeight: 20
+                                            radius: Theme.radius.pill
+                                            color: (previewRow.item && previewRow.item.urgency === 2)
+                                                ? Theme.colors.statusDanger
+                                                : Theme.colors.accentPrimary
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: previewRow.item
+                                                ? (previewRow.item.appName + (previewRow.item.summary ? (" — " + previewRow.item.summary) : ""))
+                                                : ""
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.typography.familyUi
+                                            font.pixelSize: Theme.typography.captionSize
+                                            color: Theme.colors.textPrimary
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            text: previewRow.item ? (previewRow.item.time || "") : ""
+                                            font.family: Theme.typography.familyUi
+                                            font.pixelSize: 10
+                                            color: Theme.colors.textSecondary
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: previewMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        onClicked: panel.currentPage = 2
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        columns: 3
+                        columnSpacing: 1
+                        rowSpacing: 1
 
                     Repeater {
                         model: [
@@ -353,6 +469,7 @@ Window {
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -439,6 +556,7 @@ Window {
 
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: Theme.spacing.xs
                         Text {
                             text: qsTr("Notifications (%1)").arg(trayBackend.notificationCount)
                             font.family: Theme.typography.familyUi
@@ -448,6 +566,12 @@ Window {
                         }
                         Item { Layout.fillWidth: true }
                         AetherButton {
+                            implicitHeight: 24
+                            text: qsTr("Vérifier MAJ")
+                            variant: AetherButton.Variant.Ghost
+                            onClicked: trayBackend.checkSystemUpdates()
+                        }
+                        AetherButton {
                             visible: trayBackend.notificationCount > 0
                             implicitHeight: 24
                             text: qsTr("Tout effacer")
@@ -456,15 +580,39 @@ Window {
                         }
                     }
 
-                    Text {
+                    ColumnLayout {
                         visible: trayBackend.notificationCount === 0
                         Layout.fillWidth: true
-                        Layout.topMargin: Theme.spacing.md
-                        horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("Aucune notification")
-                        font.family: Theme.typography.familyUi
-                        font.pixelSize: Theme.typography.captionSize
-                        color: Theme.colors.textSecondary
+                        Layout.fillHeight: true
+                        spacing: Theme.spacing.xs
+
+                        Item { Layout.fillHeight: true }
+                        AetherIcon {
+                            Layout.alignment: Qt.AlignHCenter
+                            name: "notifications"
+                            size: 32
+                            color: Theme.colors.textSecondary
+                            opacity: 0.65
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("Aucune notification")
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.bodySize
+                            font.weight: Font.Medium
+                            color: Theme.colors.textPrimary
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Toutes les notifications système et des applications apparaîtront ici.")
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                        Item { Layout.fillHeight: true }
                     }
 
                     ListView {
@@ -472,31 +620,83 @@ Window {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        spacing: 4
+                        spacing: Theme.spacing.xs
                         model: trayBackend.notifications
                         delegate: AetherCard {
                             id: notifCard
                             required property var modelData
+                            readonly property int urgency: notifCard.modelData.urgency !== undefined ? notifCard.modelData.urgency : 1
+                            readonly property string iconId: notifCard.modelData.appIcon || ""
+                            readonly property var actionItems: notifCard.modelData.actions || []
                             width: ListView.view.width
-                            height: Math.max(54, notifCol.implicitHeight + Theme.spacing.sm * 2)
+                            height: Math.max(64, notifRow.implicitHeight + Theme.spacing.sm * 2)
                             elevated: true
-                            RowLayout {
+
+                            MouseArea {
                                 anchors.fill: parent
-                                spacing: Theme.spacing.xs
+                                onClicked: {
+                                    if (notifCard.modelData.hasDefaultAction) {
+                                        trayBackend.invokeNotificationAction(notifCard.modelData.id, "default")
+                                    } else if ((notifCard.modelData.desktopEntry || "").length > 0) {
+                                        AppLauncher.launchDesktopApp(notifCard.modelData.desktopEntry)
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                id: notifRow
+                                anchors.fill: parent
+                                spacing: Theme.spacing.sm
+
+                                // Urgency stripe (red for critical, accent for normal, subtle for low)
+                                Rectangle {
+                                    Layout.fillHeight: true
+                                    implicitWidth: 3
+                                    radius: Theme.radius.pill
+                                    color: notifCard.urgency === 2 ? Theme.colors.statusDanger
+                                         : (notifCard.urgency === 0 ? Theme.colors.borderSubtle : Theme.colors.accentPrimary)
+                                }
+
+                                // Application icon
+                                Item {
+                                    Layout.alignment: Qt.AlignTop
+                                    Layout.topMargin: 2
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+
+                                    Image {
+                                        anchors.fill: parent
+                                        visible: notifCard.iconId.length > 0
+                                        source: notifCard.iconId.length > 0 ? ("image://theme/" + notifCard.iconId) : ""
+                                        sourceSize: Qt.size(28, 28)
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                    }
+                                    AetherIcon {
+                                        anchors.centerIn: parent
+                                        visible: notifCard.iconId.length === 0
+                                        name: "notifications"
+                                        size: 20
+                                        color: Theme.colors.accentPrimary
+                                    }
+                                }
+
                                 ColumnLayout {
                                     id: notifCol
                                     Layout.fillWidth: true
                                     spacing: 2
+
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        spacing: Theme.spacing.xs
                                         Text {
                                             Layout.fillWidth: true
-                                            text: notifCard.modelData.appName + (notifCard.modelData.summary.length > 0 ? (" — " + notifCard.modelData.summary) : "")
+                                            text: notifCard.modelData.appName || qsTr("Système")
                                             textFormat: Text.PlainText
                                             font.family: Theme.typography.familyUi
-                                            font.pixelSize: Theme.typography.captionSize
-                                            font.weight: Font.DemiBold
-                                            color: Theme.colors.textPrimary
+                                            font.pixelSize: 11
+                                            font.weight: Font.Medium
+                                            color: Theme.colors.textSecondary
                                             elide: Text.ElideRight
                                         }
                                         Text {
@@ -506,18 +706,56 @@ Window {
                                             color: Theme.colors.textSecondary
                                         }
                                     }
+
+                                    Text {
+                                        visible: (notifCard.modelData.summary || "").length > 0
+                                        Layout.fillWidth: true
+                                        text: notifCard.modelData.summary || ""
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.typography.familyUi
+                                        font.pixelSize: Theme.typography.captionSize
+                                        font.weight: Font.DemiBold
+                                        color: Theme.colors.textPrimary
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                    }
+
                                     Text {
                                         visible: (notifCard.modelData.body || "").length > 0
+                                        Layout.fillWidth: true
                                         text: notifCard.modelData.body || ""
                                         textFormat: Text.PlainText
                                         font.family: Theme.typography.familyUi
                                         font.pixelSize: 11
                                         color: Theme.colors.textSecondary
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 4
                                         elide: Text.ElideRight
+                                    }
+
+                                    Flow {
+                                        visible: notifCard.actionItems.length > 0
                                         Layout.fillWidth: true
+                                        Layout.topMargin: 4
+                                        spacing: Theme.spacing.xs
+
+                                        Repeater {
+                                            model: notifCard.actionItems
+                                            delegate: AetherButton {
+                                                id: actionBtn
+                                                required property var modelData
+                                                implicitHeight: 24
+                                                text: actionBtn.modelData.label
+                                                variant: AetherButton.Variant.Secondary
+                                                onClicked: trayBackend.invokeNotificationAction(notifCard.modelData.id, actionBtn.modelData.key)
+                                            }
+                                        }
                                     }
                                 }
+
                                 AetherButton {
+                                    Layout.alignment: Qt.AlignTop
                                     implicitWidth: 24
                                     implicitHeight: 24
                                     text: "✕"
@@ -527,8 +765,6 @@ Window {
                             }
                         }
                     }
-
-                    Item { Layout.fillHeight: true; visible: trayBackend.notificationCount === 0 }
 
                     RowLayout {
                         Layout.fillWidth: true

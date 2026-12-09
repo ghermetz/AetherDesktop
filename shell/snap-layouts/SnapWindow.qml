@@ -124,7 +124,7 @@ Window {
                                         height: modelData[3] * parent.height
                                         radius: 4
                                         color: cardMouse.containsMouse
-                                            ? Qt.rgba(59 / 255, 130 / 255, 246 / 255, 0.45)
+                                            ? Qt.alpha(Theme.colors.accentPrimary, 0.45)
                                             : Qt.rgba(1, 1, 1, 0.16)
                                         border.width: 1
                                         border.color: Theme.colors.glassBorder

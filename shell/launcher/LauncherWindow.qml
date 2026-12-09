@@ -156,7 +156,7 @@ Window {
                         implicitWidth: 36
                         implicitHeight: 36
                         radius: Theme.radius.sm
-                        color: (closeMouse.containsMouse || powerPopup.visible) ? Qt.rgba(239 / 255, 68 / 255, 68 / 255, 0.35) : "transparent"
+                        color: (closeMouse.containsMouse || powerPopup.visible) ? Qt.alpha(Theme.colors.statusDanger, 0.35) : "transparent"
 
                         Text {
                             anchors.centerIn: parent
@@ -312,13 +312,13 @@ Window {
                                 implicitWidth: 16
                                 implicitHeight: 16
                                 radius: Theme.radius.pill
-                                color: "#14B8A6"
+                                color: Theme.colors.statusSuccess
                                 Text {
                                     anchors.centerIn: parent
                                     text: "A"
                                     font.pixelSize: 9
                                     font.weight: Font.Bold
-                                    color: "#FFFFFF"
+                                    color: Theme.colors.textOnAccent
                                 }
                             }
 
