@@ -31,11 +31,29 @@ class SystemInfoHelper : public QObject
     Q_PROPERTY(bool naturalScroll READ naturalScroll NOTIFY inputSettingsChanged)
     Q_PROPERTY(bool leftHanded READ leftHanded NOTIFY inputSettingsChanged)
     Q_PROPERTY(bool touchpadTapToClick READ touchpadTapToClick NOTIFY inputSettingsChanged)
+    Q_PROPERTY(bool hasTouchpad READ hasTouchpad NOTIFY inputSettingsChanged)
+
+    // Pointer theme (kcminputrc [Mouse], applied live by KWin)
+    Q_PROPERTY(QVariantList cursorThemes READ cursorThemes NOTIFY cursorChanged)
+    Q_PROPERTY(QString cursorTheme READ cursorTheme NOTIFY cursorChanged)
+    Q_PROPERTY(int cursorSize READ cursorSize NOTIFY cursorChanged)
+
+    // Night Light (kwinrc [NightColor], applied live by KWin)
+    Q_PROPERTY(bool nightLightActive READ nightLightActive NOTIFY nightLightChanged)
+    Q_PROPERTY(int nightLightTemperature READ nightLightTemperature NOTIFY nightLightChanged)
+
+    // Language, formats and time zone of the session
+    Q_PROPERTY(QString localeName READ localeName CONSTANT)
+    Q_PROPERTY(QString languageLabel READ languageLabel CONSTANT)
+    Q_PROPERTY(bool uses24Hour READ uses24Hour CONSTANT)
+    Q_PROPERTY(QString timeZoneLabel READ timeZoneLabel CONSTANT)
 
     // Autostart (~/.config/autostart/*.desktop)
     Q_PROPERTY(QVariantList autostartApps READ autostartApps NOTIFY autostartChanged)
 
     // Default applications (xdg-settings / xdg-mime)
+    // One entry per kind of file: {label, mime, current, candidates: [{id, name, icon}]}
+    Q_PROPERTY(QVariantList defaultAppRoles READ defaultAppRoles NOTIFY defaultAppsChanged)
     Q_PROPERTY(QString defaultBrowser READ defaultBrowser NOTIFY defaultAppsChanged)
     Q_PROPERTY(QString defaultFileManager READ defaultFileManager NOTIFY defaultAppsChanged)
     Q_PROPERTY(QString defaultTextEditor READ defaultTextEditor NOTIFY defaultAppsChanged)
@@ -69,9 +87,23 @@ public:
     bool naturalScroll() const { return m_naturalScroll; }
     bool leftHanded() const { return m_leftHanded; }
     bool touchpadTapToClick() const { return m_touchpadTapToClick; }
+    bool hasTouchpad() const { return m_hasTouchpad; }
+
+    QVariantList cursorThemes() const { return m_cursorThemes; }
+    QString cursorTheme() const { return m_cursorTheme; }
+    int cursorSize() const { return m_cursorSize; }
+
+    bool nightLightActive() const { return m_nightLightActive; }
+    int nightLightTemperature() const { return m_nightLightTemperature; }
+
+    QString localeName() const;
+    QString languageLabel() const;
+    bool uses24Hour() const;
+    QString timeZoneLabel() const;
 
     QVariantList autostartApps() const { return m_autostartApps; }
 
+    QVariantList defaultAppRoles() const { return m_defaultAppRoles; }
     QString defaultBrowser() const { return m_defaultBrowser; }
     QString defaultFileManager() const { return m_defaultFileManager; }
     QString defaultTextEditor() const { return m_defaultTextEditor; }
@@ -95,6 +127,10 @@ public:
     Q_INVOKABLE void setPowerProfile(const QString &profile);
 
     Q_INVOKABLE void refreshInputSettings();
+    Q_INVOKABLE void refreshCursor();
+    Q_INVOKABLE void setCursor(const QString &themeId, int size);
+    Q_INVOKABLE void refreshNightLight();
+    Q_INVOKABLE void setNightLight(bool active, int temperature);
     Q_INVOKABLE void applyInputSettings(double speed, bool flatProfile, bool naturalScroll, bool leftHanded, bool tapToClick);
 
     Q_INVOKABLE void refreshAutostart();
@@ -103,6 +139,10 @@ public:
     Q_INVOKABLE void removeAutostartApp(const QString &fileName);
 
     Q_INVOKABLE void refreshDefaultApps();
+    /// Makes an installed application the default for a kind of file (mime type from defaultAppRoles).
+    Q_INVOKABLE void setDefaultApp(const QString &mime, const QString &desktopId);
+    /// True when the path is an image the wallpaper window can show.
+    Q_INVOKABLE bool isUsableWallpaper(const QString &path) const;
     Q_INVOKABLE void setDefaultBrowser(const QString &desktopId);
     Q_INVOKABLE void setDefaultFileManager(const QString &desktopId);
     Q_INVOKABLE void setDefaultTextEditor(const QString &desktopId);
@@ -111,6 +151,8 @@ public:
     Q_INVOKABLE void refreshStorage();
 
 Q_SIGNALS:
+    void cursorChanged();
+    void nightLightChanged();
     void displaysChanged();
     void networkInterfacesChanged();
     void powerProfileChanged();
@@ -138,9 +180,16 @@ private:
     bool m_naturalScroll = false;
     bool m_leftHanded = false;
     bool m_touchpadTapToClick = true;
+    bool m_hasTouchpad = false;
+    QVariantList m_cursorThemes;
+    QString m_cursorTheme;
+    int m_cursorSize = 24;
+    bool m_nightLightActive = false;
+    int m_nightLightTemperature = 4500;
 
     QVariantList m_autostartApps;
 
+    QVariantList m_defaultAppRoles;
     QString m_defaultBrowser;
     QString m_defaultFileManager;
     QString m_defaultTextEditor;

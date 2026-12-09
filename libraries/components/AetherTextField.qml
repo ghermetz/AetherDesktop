@@ -24,6 +24,21 @@ T.TextField {
     Accessible.role: Accessible.EditableText
     Accessible.name: control.placeholderText
 
+    // QtQuick.Templates draws no placeholder by itself (a styled Controls.TextField does): without this item
+    // every field of the desktop, such as the search boxes, looked empty and unlabeled.
+    Text {
+        x: control.leftPadding
+        y: control.topPadding
+        width: control.width - control.leftPadding - control.rightPadding
+        height: control.height - control.topPadding - control.bottomPadding
+        text: control.placeholderText
+        font: control.font
+        color: control.placeholderTextColor
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        visible: control.length === 0 && control.preeditText.length === 0
+    }
+
     background: Rectangle {
         radius: Theme.radius.sm
         color: Theme.colors.bgElevated

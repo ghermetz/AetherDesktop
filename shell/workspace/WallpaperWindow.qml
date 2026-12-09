@@ -91,7 +91,9 @@ Window {
         anchors.fill: parent
         visible: AetherSettings.wallpaperPath.length > 0
         source: AetherSettings.wallpaperPath.length > 0
-            ? (AetherSettings.wallpaperPath.startsWith("/") ? ("file://" + AetherSettings.wallpaperPath) : AetherSettings.wallpaperPath)
+            ? (AetherSettings.wallpaperPath.startsWith("/")
+                ? ("file://" + AetherSettings.wallpaperPath.split("/").map(encodeURIComponent).join("/"))
+                : AetherSettings.wallpaperPath)
             : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

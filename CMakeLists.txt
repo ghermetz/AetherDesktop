@@ -27,7 +27,7 @@ else()
 endif()
 
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick Qml DBus)
-find_package(KF6 6.0 REQUIRED COMPONENTS WindowSystem)
+find_package(KF6 6.0 REQUIRED COMPONENTS WindowSystem Config)
 find_package(LayerShellQt REQUIRED)
 find_package(KWayland REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)

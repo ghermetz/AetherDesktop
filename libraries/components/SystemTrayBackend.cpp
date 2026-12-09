@@ -1,4 +1,5 @@
 #include "SystemTrayBackend.h"
+#include "NetworkConfig.h"
 #include "AppIdentity.h"
 #include "SystemEventMonitor.h"
 #include "TrayIconPixmap.h"
@@ -155,22 +156,21 @@ void SystemTrayBackend::scanWifi()
         const QString out = QString::fromUtf8(proc->readAllStandardOutput());
         proc->deleteLater();
 
-        m_wifiNetworks.clear();
-        const QStringList lines = out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-        for (const QString &line : lines) {
-            const QStringList cols = line.split(QLatin1Char(':'));
+        // nmcli escapes a colon inside a name as "\:", so the line is split by the terse reader, not on every colon.
+        QVariantList raw;
+        for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+            const QStringList cols = splitNmcliTerse(line);
             if (cols.size() < 4) continue;
-            const QString active = cols.at(0);
             const QString ssid = cols.at(1).trimmed();
             if (ssid.isEmpty()) continue;
-            m_wifiNetworks.append(QVariantMap{
-                {QStringLiteral("active"), active == QStringLiteral("yes")},
+            raw.append(QVariantMap{
+                {QStringLiteral("active"), cols.at(0) == QStringLiteral("yes")},
                 {QStringLiteral("ssid"), ssid},
                 {QStringLiteral("signal"), cols.at(2).toInt()},
                 {QStringLiteral("security"), cols.at(3).isEmpty() ? tr("Ouvert") : cols.at(3)}
             });
-            if (m_wifiNetworks.size() >= 12) break;
         }
+        m_wifiNetworks = collapseWifiNetworks(raw, 30);
         Q_EMIT wifiNetworksChanged();
     });
     proc->start(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("ACTIVE,SSID,SIGNAL,SECURITY"), QStringLiteral("dev"), QStringLiteral("wifi"), QStringLiteral("list")});

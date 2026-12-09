@@ -1,13 +1,19 @@
 #include "SystemInfoHelper.h"
 #include "AppIdentity.h"
 #include "DesktopEntryLocale.h"
+#include "DesktopSettingsConfig.h"
 
 #include <QDBusConnection>
 #include <QDBusInterface>
+#include <QDBusMessage>
+#include <QDBusReply>
 #include <QDir>
+#include <QDirIterator>
+#include <QHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QLocale>
 #include <QNetworkInterface>
 #include <QProcess>
 #include <QRegularExpression>
@@ -17,7 +23,11 @@
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QTextStream>
+#include <QTimeZone>
 #include <QVariantMap>
+
+#include <KConfig>
+#include <KConfigGroup>
 #include <algorithm>
 
 SystemInfoHelper::SystemInfoHelper(QObject *parent)
@@ -29,6 +39,8 @@ SystemInfoHelper::SystemInfoHelper(QObject *parent)
     refreshNetwork();
     refreshPowerProfile();
     refreshInputSettings();
+    refreshCursor();
+    refreshNightLight();
     refreshStorage();
     if (qApp) {
         connect(qApp, &QGuiApplication::screenAdded, this, &SystemInfoHelper::refreshDisplays);
@@ -320,54 +332,224 @@ void SystemInfoHelper::setPowerProfile(const QString &profile)
 }
 
 // ============================================================================
-// Mouse & Touchpad (~/.config/kcminputrc + KWin reconfigure)
+// Mouse & Touchpad
 // ============================================================================
+// On Wayland KWin does not read a global [Mouse] group: it reads one group per device,
+// [Libinput][<vendor>][<product>][<name>] in kcminputrc, and exposes each device on D-Bus
+// (org.kde.KWin.InputDevice). The settings are therefore set live on every pointer through D-Bus and saved
+// in that per-device group so that they survive the next login.
+static const char kKwinService[] = "org.kde.KWin";
+static const char kKwinDeviceInterface[] = "org.kde.KWin.InputDevice";
+
+static QStringList kwinPointerDevices()
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kKwinService), QStringLiteral("/org/kde/KWin/InputDevice"),
+        QStringLiteral("org.kde.KWin.InputDeviceManager"), QStringLiteral("ListPointers"));
+    const QDBusReply<QStringList> reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 1500);
+    QStringList valid;
+    if (reply.isValid()) {
+        for (const QString &name : reply.value()) {
+            if (isKwinInputDeviceName(name)) valid.append(name);
+        }
+    }
+    return valid;
+}
+
+static QVariantMap kwinDeviceProperties(const QString &sysName)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kKwinService), QStringLiteral("/org/kde/KWin/InputDevice/") + sysName,
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
+    call << QString::fromLatin1(kKwinDeviceInterface);
+    const QDBusReply<QVariantMap> reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 1500);
+    return reply.isValid() ? reply.value() : QVariantMap();
+}
+
+static void setKwinDeviceProperty(const QString &sysName, const QString &property, const QVariant &value)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(
+        QString::fromLatin1(kKwinService), QStringLiteral("/org/kde/KWin/InputDevice/") + sysName,
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Set"));
+    call << QString::fromLatin1(kKwinDeviceInterface) << property << QVariant::fromValue(QDBusVariant(value));
+    QDBusConnection::sessionBus().call(call, QDBus::Block, 1500);
+}
+
 void SystemInfoHelper::refreshInputSettings()
 {
-    const QString cfgPath = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
-                                .filePath(QStringLiteral("kcminputrc"));
-    QSettings s(cfgPath, QSettings::IniFormat);
-    s.beginGroup(QStringLiteral("Mouse"));
-    m_pointerSpeed = s.value(QStringLiteral("XLbInptPointerAcceleration"), 0.0).toDouble();
-    m_pointerFlatProfile = s.value(QStringLiteral("XLbInptAccelProfileFlat"), false).toBool();
-    m_naturalScroll = s.value(QStringLiteral("NaturalScroll"), false).toBool();
-    m_leftHanded = s.value(QStringLiteral("XLbInptLeftHanded"), false).toBool();
-    s.endGroup();
-
-    s.beginGroup(QStringLiteral("Libinput"));
-    m_touchpadTapToClick = s.value(QStringLiteral("TapToClick"), true).toBool();
-    s.endGroup();
+    m_hasTouchpad = false;
+    bool mouseRead = false;
+    bool touchpadRead = false;
+    for (const QString &sysName : kwinPointerDevices()) {
+        const QVariantMap props = kwinDeviceProperties(sysName);
+        if (props.isEmpty()) continue;
+        const bool touchpad = props.value(QStringLiteral("touchpad")).toBool();
+        if (touchpad) {
+            m_hasTouchpad = true;
+            if (!touchpadRead) {
+                m_touchpadTapToClick = props.value(QStringLiteral("tapToClick")).toBool();
+                touchpadRead = true;
+            }
+        }
+        if (!mouseRead && !touchpad) {
+            m_pointerSpeed = props.value(QStringLiteral("pointerAcceleration")).toDouble();
+            m_pointerFlatProfile = props.value(QStringLiteral("pointerAccelerationProfileFlat")).toBool();
+            m_naturalScroll = props.value(QStringLiteral("naturalScroll")).toBool();
+            m_leftHanded = props.value(QStringLiteral("leftHanded")).toBool();
+            mouseRead = true;
+        }
+    }
     Q_EMIT inputSettingsChanged();
 }
 
 void SystemInfoHelper::applyInputSettings(double speed, bool flatProfile, bool naturalScroll, bool leftHanded, bool tapToClick)
 {
-    m_pointerSpeed = qBound(-1.0, speed, 1.0);
+    m_pointerSpeed = boundedPointerSpeed(speed);
     m_pointerFlatProfile = flatProfile;
     m_naturalScroll = naturalScroll;
     m_leftHanded = leftHanded;
     m_touchpadTapToClick = tapToClick;
 
-    const QString cfgPath = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
-                                .filePath(QStringLiteral("kcminputrc"));
-    QSettings s(cfgPath, QSettings::IniFormat);
-    s.beginGroup(QStringLiteral("Mouse"));
-    s.setValue(QStringLiteral("XLbInptPointerAcceleration"), m_pointerSpeed);
-    s.setValue(QStringLiteral("XLbInptAccelProfileFlat"), m_pointerFlatProfile);
-    s.setValue(QStringLiteral("NaturalScroll"), m_naturalScroll);
-    s.setValue(QStringLiteral("XLbInptLeftHanded"), m_leftHanded);
-    s.endGroup();
-    s.beginGroup(QStringLiteral("Libinput"));
-    s.setValue(QStringLiteral("TapToClick"), m_touchpadTapToClick);
-    s.endGroup();
-    s.sync();
+    KConfig config(QStringLiteral("kcminputrc"));
+    for (const QString &sysName : kwinPointerDevices()) {
+        const QVariantMap props = kwinDeviceProperties(sysName);
+        if (props.isEmpty()) continue;
+        const bool touchpad = props.value(QStringLiteral("touchpad")).toBool();
 
-    // Ask KWin to reload kcminputrc immediately.
-    QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"));
-    if (kwin.isValid()) {
-        kwin.asyncCall(QStringLiteral("reconfigure"));
+        KConfigGroup group = config.group(QStringLiteral("Libinput"))
+                                 .group(QString::number(props.value(QStringLiteral("vendor")).toUInt()))
+                                 .group(QString::number(props.value(QStringLiteral("product")).toUInt()))
+                                 .group(props.value(QStringLiteral("name")).toString());
+
+        // Only what the device supports: KWin refuses (and a stale key would mislead) otherwise.
+        if (props.value(QStringLiteral("supportsPointerAcceleration")).toBool()) {
+            setKwinDeviceProperty(sysName, QStringLiteral("pointerAcceleration"), m_pointerSpeed);
+            group.writeEntry("PointerAcceleration", m_pointerSpeed, KConfigBase::Notify);
+        }
+        if (props.value(QStringLiteral("supportsPointerAccelerationProfileFlat")).toBool()) {
+            setKwinDeviceProperty(sysName, QStringLiteral("pointerAccelerationProfileFlat"), m_pointerFlatProfile);
+            setKwinDeviceProperty(sysName, QStringLiteral("pointerAccelerationProfileAdaptive"), !m_pointerFlatProfile);
+            group.writeEntry("PointerAccelerationProfileFlat", m_pointerFlatProfile, KConfigBase::Notify);
+            group.writeEntry("PointerAccelerationProfileAdaptive", !m_pointerFlatProfile, KConfigBase::Notify);
+        }
+        if (props.value(QStringLiteral("supportsNaturalScroll")).toBool()) {
+            setKwinDeviceProperty(sysName, QStringLiteral("naturalScroll"), m_naturalScroll);
+            group.writeEntry("NaturalScroll", m_naturalScroll, KConfigBase::Notify);
+        }
+        if (props.value(QStringLiteral("supportsLeftHanded")).toBool()) {
+            setKwinDeviceProperty(sysName, QStringLiteral("leftHanded"), m_leftHanded);
+            group.writeEntry("LeftHanded", m_leftHanded, KConfigBase::Notify);
+        }
+        if (touchpad) {
+            setKwinDeviceProperty(sysName, QStringLiteral("tapToClick"), m_touchpadTapToClick);
+            group.writeEntry("TapToClick", m_touchpadTapToClick, KConfigBase::Notify);
+        }
     }
+    config.sync();
     Q_EMIT inputSettingsChanged();
+}
+
+// ============================================================================
+// Pointer theme (kcminputrc [Mouse]; KWin applies it as soon as the file changes)
+// ============================================================================
+static QStringList iconSearchDirs()
+{
+    QStringList dirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons"),
+                                                 QStandardPaths::LocateDirectory);
+    dirs.append(QDir::home().filePath(QStringLiteral(".icons")));
+    return dirs;
+}
+
+void SystemInfoHelper::refreshCursor()
+{
+    m_cursorThemes = discoverCursorThemes(iconSearchDirs());
+    KConfig config(QStringLiteral("kcminputrc"));
+    const KConfigGroup mouse = config.group(QStringLiteral("Mouse"));
+    m_cursorTheme = mouse.readEntry("cursorTheme", QString());
+    m_cursorSize = boundedCursorSize(mouse.readEntry("cursorSize", 24));
+    Q_EMIT cursorChanged();
+}
+
+void SystemInfoHelper::setCursor(const QString &themeId, int size)
+{
+    // Only a theme that exists: the id is written into a configuration file read by every session component.
+    bool known = false;
+    for (const QVariant &t : std::as_const(m_cursorThemes)) {
+        if (t.toMap().value(QStringLiteral("id")).toString() == themeId) { known = true; break; }
+    }
+    if (!known) return;
+
+    KConfig config(QStringLiteral("kcminputrc"));
+    KConfigGroup mouse = config.group(QStringLiteral("Mouse"));
+    mouse.writeEntry("cursorTheme", themeId, KConfigBase::Notify);
+    mouse.writeEntry("cursorSize", boundedCursorSize(size), KConfigBase::Notify);
+    config.sync();
+    m_cursorTheme = themeId;
+    m_cursorSize = boundedCursorSize(size);
+    // KWin loads the theme again when it is told that the cursor settings changed (type 5, as the Plasma
+    // cursor module sends it); writing the file alone is only noticed at the next login.
+    QDBusMessage changed = QDBusMessage::createSignal(QStringLiteral("/KGlobalSettings"),
+                                                      QStringLiteral("org.kde.KGlobalSettings"),
+                                                      QStringLiteral("notifyChange"));
+    changed << 5 << 0;
+    QDBusConnection::sessionBus().send(changed);
+    Q_EMIT cursorChanged();
+}
+
+// ============================================================================
+// Night Light (kwinrc [NightColor])
+// ============================================================================
+void SystemInfoHelper::refreshNightLight()
+{
+    KConfig config(QStringLiteral("kwinrc"));
+    const KConfigGroup group = config.group(QStringLiteral("NightColor"));
+    m_nightLightActive = group.readEntry("Active", false);
+    m_nightLightTemperature = boundedNightTemperature(group.readEntry("NightTemperature", 4500));
+    Q_EMIT nightLightChanged();
+}
+
+void SystemInfoHelper::setNightLight(bool active, int temperature)
+{
+    KConfig config(QStringLiteral("kwinrc"));
+    KConfigGroup group = config.group(QStringLiteral("NightColor"));
+    group.writeEntry("Active", active, KConfigBase::Notify);
+    // "Constant": one temperature all day, which needs no location and no schedule.
+    group.writeEntry("Mode", QStringLiteral("Constant"), KConfigBase::Notify);
+    group.writeEntry("NightTemperature", boundedNightTemperature(temperature), KConfigBase::Notify);
+    config.sync();
+    m_nightLightActive = active;
+    m_nightLightTemperature = boundedNightTemperature(temperature);
+    Q_EMIT nightLightChanged();
+}
+
+// ============================================================================
+// Language, formats and time zone
+// ============================================================================
+QString SystemInfoHelper::localeName() const { return QLocale().name(); }
+
+QString SystemInfoHelper::languageLabel() const
+{
+    const QLocale locale;
+    const QString language = locale.nativeLanguageName();
+    const QString territory = locale.nativeTerritoryName();
+    const QString label = territory.isEmpty() ? language : language + QStringLiteral(" (") + territory + QLatin1Char(')');
+    return label.isEmpty() ? locale.name() : label.at(0).toUpper() + label.mid(1);
+}
+
+bool SystemInfoHelper::uses24Hour() const
+{
+    return !timeFormatIsTwelveHour(QLocale().timeFormat(QLocale::ShortFormat));
+}
+
+QString SystemInfoHelper::timeZoneLabel() const
+{
+    const QTimeZone zone = QTimeZone::systemTimeZone();
+    const int offset = zone.offsetFromUtc(QDateTime::currentDateTimeUtc());
+    const int hours = qAbs(offset) / 3600;
+    const int minutes = (qAbs(offset) % 3600) / 60;
+    return QStringLiteral("%1 (UTC%2%3:%4)")
+        .arg(QString::fromUtf8(zone.id()), offset < 0 ? QStringLiteral("-") : QStringLiteral("+"))
+        .arg(hours, 2, 10, QLatin1Char('0')).arg(minutes, 2, 10, QLatin1Char('0'));
 }
 
 // ============================================================================
@@ -429,6 +611,7 @@ void SystemInfoHelper::refreshAutostart()
 
 void SystemInfoHelper::setAutostartEnabled(const QString &fileName, bool enabled)
 {
+    if (!isSafeAutostartFileName(fileName)) return;
     const QString path = QDir(autostartDirPath()).filePath(fileName);
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return;
@@ -459,6 +642,7 @@ bool SystemInfoHelper::addAutostartApp(const QString &desktopId)
     if (!fileName.endsWith(QStringLiteral(".desktop"))) {
         fileName += QStringLiteral(".desktop");
     }
+    if (!isSafeAutostartFileName(fileName)) return false;
 
     QString srcPath;
     for (const QString &dir : AppIdentityIndex::defaultSearchDirs()) {
@@ -481,6 +665,7 @@ bool SystemInfoHelper::addAutostartApp(const QString &desktopId)
 
 void SystemInfoHelper::removeAutostartApp(const QString &fileName)
 {
+    if (!isSafeAutostartFileName(fileName)) return; // "../../x.desktop" would leave the autostart folder
     QFile::remove(QDir(autostartDirPath()).filePath(fileName));
     refreshAutostart();
 }
@@ -498,12 +683,87 @@ static QString runQuickCommand(const QString &program, const QStringList &args)
     return QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
 }
 
+// Every installed application that declares one of the file types of defaultAppRoles(), read in a single pass.
+static QHash<QString, QVariantList> installedAppsByMime()
+{
+    QHash<QString, QVariantList> byMime;
+    QStringList seen;
+    for (const QString &dirPath : AppIdentityIndex::defaultSearchDirs()) {
+        if (!QDir(dirPath).exists()) continue;
+        QDirIterator it(dirPath, {QStringLiteral("*.desktop")}, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString filePath = it.next();
+            const QString fileName = QFileInfo(filePath).fileName();
+            if (seen.contains(fileName)) continue; // the first directory wins, as in the XDG lookup order
+            seen.append(fileName);
+            QFile file(filePath);
+            if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) continue;
+            const QVariantMap entry = parseApplicationEntry(QString::fromUtf8(file.read(64 * 1024)));
+            if (entry.isEmpty()) continue;
+            const QStringList mimes = entry.value(QStringLiteral("mimes")).toStringList();
+            for (const DefaultAppRole &role : defaultAppRoleTable()) {
+                if (!mimes.contains(QLatin1String(role.mime))) continue;
+                byMime[QLatin1String(role.mime)].append(QVariantMap{
+                    {QStringLiteral("id"), fileName},
+                    {QStringLiteral("name"), entry.value(QStringLiteral("name"))},
+                    {QStringLiteral("icon"), entry.value(QStringLiteral("icon"))}});
+            }
+        }
+    }
+    for (auto &list : byMime) {
+        std::sort(list.begin(), list.end(), [](const QVariant &x, const QVariant &y) {
+            return x.toMap().value(QStringLiteral("name")).toString().localeAwareCompare(
+                       y.toMap().value(QStringLiteral("name")).toString()) < 0;
+        });
+    }
+    return byMime;
+}
+
 void SystemInfoHelper::refreshDefaultApps()
 {
     m_defaultBrowser = runQuickCommand(QStringLiteral("xdg-settings"), {QStringLiteral("get"), QStringLiteral("default-web-browser")});
     m_defaultFileManager = runQuickCommand(QStringLiteral("xdg-mime"), {QStringLiteral("query"), QStringLiteral("default"), QStringLiteral("inode/directory")});
     m_defaultTextEditor = runQuickCommand(QStringLiteral("xdg-mime"), {QStringLiteral("query"), QStringLiteral("default"), QStringLiteral("text/plain")});
+
+    const QHash<QString, QVariantList> byMime = installedAppsByMime();
+    m_defaultAppRoles.clear();
+    for (const DefaultAppRole &role : defaultAppRoleTable()) {
+        const QString mime = QLatin1String(role.mime);
+        m_defaultAppRoles.append(QVariantMap{
+            {QStringLiteral("label"), tr(role.label)},
+            {QStringLiteral("mime"), mime},
+            {QStringLiteral("current"), runQuickCommand(QStringLiteral("xdg-mime"), {QStringLiteral("query"), QStringLiteral("default"), mime})},
+            {QStringLiteral("candidates"), byMime.value(mime)}});
+    }
     Q_EMIT defaultAppsChanged();
+}
+
+void SystemInfoHelper::setDefaultApp(const QString &mime, const QString &desktopId)
+{
+    if (!isKnownDefaultMime(mime)) return;
+    // Only an application that really is installed and handles this type: the id goes to xdg-mime.
+    bool known = false;
+    for (const QVariant &roleVariant : std::as_const(m_defaultAppRoles)) {
+        const QVariantMap role = roleVariant.toMap();
+        if (role.value(QStringLiteral("mime")).toString() != mime) continue;
+        for (const QVariant &candidate : role.value(QStringLiteral("candidates")).toList()) {
+            if (candidate.toMap().value(QStringLiteral("id")).toString() == desktopId) { known = true; break; }
+        }
+    }
+    if (!known) return;
+
+    if (mime == QStringLiteral("x-scheme-handler/https")) {
+        // xdg-settings sets the web browser for http, https and html together.
+        runQuickCommand(QStringLiteral("xdg-settings"), {QStringLiteral("set"), QStringLiteral("default-web-browser"), desktopId});
+    } else {
+        runQuickCommand(QStringLiteral("xdg-mime"), {QStringLiteral("default"), desktopId, mime});
+    }
+    refreshDefaultApps();
+}
+
+bool SystemInfoHelper::isUsableWallpaper(const QString &path) const
+{
+    return isUsableWallpaperFile(path);
 }
 
 void SystemInfoHelper::setDefaultBrowser(const QString &desktopId)
