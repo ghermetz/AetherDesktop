@@ -1,4 +1,8 @@
+#include <QCoreApplication>
 #include <QPainter>
+#include <QProcess>
+#include <QScreen>
+#include <QWindow>
 #include <QTest>
 #include <QTemporaryDir>
 #include <QDir>
@@ -20,6 +24,45 @@
 class TestShellControllers : public QObject
 {
     Q_OBJECT
+
+private:
+    // ---- Toggle of the utility windows (start button) -------------------------------------------
+    // A stand-in executable (a copy of `sleep`) named like a utility, next to the test binary, so that
+    // the real aether-launcher is never started.
+    static QString standInPath()
+    {
+        return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("aether-test-utility"));
+    }
+    static QStringList standInInstances()
+    {
+        QProcess pgrep;
+        pgrep.start(QStringLiteral("pgrep"), {QStringLiteral("-f"),
+                                              DockController::utilityProcessPattern(standInPath())});
+        pgrep.waitForFinished(5000);
+        return QString::fromLocal8Bit(pgrep.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    }
+    static bool waitForInstances(bool present)
+    {
+        for (int i = 0; i < 100; ++i) {
+            if (standInInstances().isEmpty() != present) {
+                return true;
+            }
+            QTest::qWait(50);
+        }
+        return false;
+    }
+    static void killStandIns()
+    {
+        QProcess::execute(QStringLiteral("pkill"), {QStringLiteral("-f"),
+                                                    DockController::utilityProcessPattern(standInPath())});
+    }
+
+    static bool installStandIn()
+    {
+        QFile::remove(standInPath());
+        const QString sleepBin = QStandardPaths::findExecutable(QStringLiteral("sleep"));
+        return !sleepBin.isEmpty() && QFile::copy(sleepBin, standInPath());
+    }
 
 private Q_SLOTS:
     void initTestCase()
@@ -244,6 +287,89 @@ private Q_SLOTS:
 
     // The bars of two screens: a second click closes the window of this screen; a window shown on
     // the other screen gives way to the one requested here.
+    void testToggleOpensThenClosesTheUtility()
+    {
+        QVERIFY(installStandIn());
+        DockController dock;
+        // `sleep` takes the duration as its argument: it plays a window that stays open.
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(false));
+        killStandIns();
+        QFile::remove(standInPath());
+    }
+
+    // The bug: the utility closes itself when the press takes its focus, before the click ends; the
+    // click used to open a new one. With the press recorded, the click closes and stays closed.
+    void testClickAfterTheUtilityClosedItselfDoesNotReopenIt()
+    {
+        QVERIFY(installStandIn());
+        DockController dock;
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+
+        dock.snapshotUtility(QStringLiteral("aether-test-utility")); // the press
+        killStandIns();                                             // loses focus, quits by itself
+        QVERIFY(waitForInstances(false));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")}); // the click
+        QTest::qWait(400);
+        QVERIFY2(standInInstances().isEmpty(), "the click reopened a utility the user meant to close");
+
+        // Without a recorded press the same click opens it, as before.
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+        killStandIns();
+        QFile::remove(standInPath());
+    }
+
+    // A press recorded earlier must not turn a later, unrelated click into a close.
+    void testRecordedPressIsUsedOnce()
+    {
+        QVERIFY(installStandIn());
+        DockController dock;
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+        dock.snapshotUtility(QStringLiteral("aether-test-utility"));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")}); // closes
+        QVERIFY(waitForInstances(false));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")}); // opens
+        QVERIFY(waitForInstances(true));
+        killStandIns();
+        QFile::remove(standInPath());
+    }
+
+    // The tray icon menu attaches to the bar in screen coordinates, not in the bar's own.
+    void testBarMenuAnchorIsInScreenCoordinates()
+    {
+        QWindow bar;
+        QScreen *screen = bar.screen();
+        QVERIFY(screen);
+        const QRect geo = screen->geometry();
+        bar.setWidth(400);
+        bar.setHeight(56);
+
+        DockController dock;
+        dock.setTargetWindow(&bar);
+        dock.setFullWidth(false);
+        dock.setPosition(QStringLiteral("bottom"));
+        bar.setWidth(400);
+        bar.setHeight(56);
+        QPoint p = dock.barMenuAnchor(100);
+        // The controller sizes the bar itself: expect from the size it left.
+        QCOMPARE(p.x(), geo.x() + (geo.width() - bar.width()) / 2 + 100);
+        QCOMPARE(p.y(), geo.y() + geo.height() - 6 - bar.height());
+
+        dock.setPosition(QStringLiteral("top"));
+        p = dock.barMenuAnchor(100);
+        QCOMPARE(p.y(), geo.y() + 6 + bar.height());
+
+        dock.setFullWidth(true);
+        p = dock.barMenuAnchor(100);
+        QCOMPARE(p.x(), geo.x() + 8 + 100);          // default side margin
+        QCOMPARE(p.y(), geo.y() + 6 + bar.height());  // full width: 6 px edge margin
+    }
+
     void testUtilityRunsOnTheScreenOfItsBar()
     {
         const QString launcher = QStringLiteral("/usr/local/bin/aether-launcher ");

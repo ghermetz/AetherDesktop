@@ -84,6 +84,16 @@ if(Qt6Test_FOUND)
 
     add_executable(tst_components
         tst_components.cpp
+        ${CMAKE_SOURCE_DIR}/libraries/components/AppIdentity.h
+        ${CMAKE_SOURCE_DIR}/libraries/components/AppIdentity.cpp
+        ${CMAKE_SOURCE_DIR}/libraries/components/DesktopAppModel.h
+        ${CMAKE_SOURCE_DIR}/libraries/components/DesktopAppModel.cpp
+        ${CMAKE_SOURCE_DIR}/libraries/components/DesktopItemsModel.h
+        ${CMAKE_SOURCE_DIR}/libraries/components/DesktopItemsModel.cpp
+        ${CMAKE_SOURCE_DIR}/libraries/components/SystemEventMonitor.h
+        ${CMAKE_SOURCE_DIR}/libraries/components/SystemEventMonitor.cpp
+        ${CMAKE_SOURCE_DIR}/libraries/components/SystemTrayBackend.h
+        ${CMAKE_SOURCE_DIR}/libraries/components/SystemTrayBackend.cpp
     )
     target_include_directories(tst_components PRIVATE
         ${CMAKE_SOURCE_DIR}/libraries/components
@@ -91,6 +101,7 @@ if(Qt6Test_FOUND)
     target_link_libraries(tst_components PRIVATE
         Qt6::Test
         Qt6::Gui
+        Qt6::Qml
         Qt6::DBus
     )
     add_test(
