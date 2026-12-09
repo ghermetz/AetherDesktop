@@ -14,6 +14,17 @@ des tests hors écran, pas par un clic réel.
 - Raccourcis `Meta+W` et `Meta+Tab` (vue d'ensemble) et icônes du bureau sur l'écran principal.
 - Aucune vérification dans un `kwin_wayland` imbriqué n'a été faite pour les changements non commités.
 
+## Plein écran
+
+Mesuré dans un `kwin_wayland` virtuel (dock en pilule et en barre) :
+
+- Fenêtre plein écran **active** : elle recouvre entièrement le dock, qui revient quand elle se ferme.
+- Fenêtre plein écran **sans le focus** (par exemple une vidéo sur un écran pendant qu'on tape sur l'autre) :
+  le dock réapparaît par-dessus. C'est le comportement normal de KWin, pas un défaut du dock. Le cacher aussi
+  dans ce cas demanderait d'exposer l'état plein écran des fenêtres par écran dans `WindowTrackerModel`.
+
+Testé avec une fenêtre Qt de test, pas avec un lecteur vidéo réel.
+
 ## Robustesse
 
 MPRIS et lecture des icônes de la zone de notification : bornés à 300 ms et en parallèle (voir `CHANGELOG.md`), mais pas testés avec un lecteur figé.
