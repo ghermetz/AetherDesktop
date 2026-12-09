@@ -14,6 +14,12 @@ des tests hors écran, pas par un clic réel.
 - Raccourcis `Meta+W` et `Meta+Tab` (vue d'ensemble) et icônes du bureau sur l'écran principal.
 - Aucune vérification dans un `kwin_wayland` imbriqué n'a été faite pour les changements non commités.
 
+## Paramètres
+
+Les lacunes de la fenêtre de paramètres sont listées par priorité dans `docs/audit/SETTINGS_AUDIT.md` §4 :
+Wi-Fi protégé sans mot de passe, disposition du clavier, fuseau et langue en lecture seule, applications par défaut
+figées, mise en veille et résolution d'écran absentes, interface en français uniquement.
+
 ## Plein écran
 
 Mesuré dans un `kwin_wayland` virtuel (dock en pilule et en barre) :
