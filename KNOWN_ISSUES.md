@@ -40,8 +40,7 @@ autorisé (panneau de contrôle vers dock) n'est pas testé de bout en bout, seu
 
 ## Livrables
 
-- `IMPROVEMENTS.md`, `TEST_REPORT.md` et `ROADMAP.md` ne sont pas à la racine : le contenu est sous `docs/`
-  (voir [`AUDIT_REPORT.md`](AUDIT_REPORT.md)).
+- `ROADMAP.md` n'est pas à la racine : voir [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - Les daemons Rust (`services/`) sont planifiés, pas livrés.
 - Rien n'est installé : les binaires de `/usr/local/bin` ne contiennent pas les derniers correctifs
   (voir `docs/INSTALLATION.md`).

@@ -21,7 +21,8 @@ Branche `audit/professionalization`, état au 2026-12-09. Ce fichier est l'index
 | Intégration Fedora | `docs/fedora/`, `docs/AUDIT_FEDORA.md` |
 | Performance | `docs/performance/` |
 | Tests | `docs/testing/` |
-| Améliorations | `docs/architecture/ARCHITECTURE_IMPROVEMENTS.md`, `docs/design/DESIGN_IMPROVEMENTS.md`, `docs/performance/PERFORMANCE_OPTIMIZATION.md` |
+| Améliorations | [`IMPROVEMENTS.md`](IMPROVEMENTS.md), `docs/architecture/ARCHITECTURE_IMPROVEMENTS.md`, `docs/design/DESIGN_IMPROVEMENTS.md` |
+| Rapport de tests | [`TEST_REPORT.md`](TEST_REPORT.md) |
 | Feuille de route | [`docs/ROADMAP.md`](docs/ROADMAP.md) |
 
 ## Correctifs de cette passe
