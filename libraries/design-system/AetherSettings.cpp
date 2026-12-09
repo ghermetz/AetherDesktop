@@ -17,15 +17,21 @@ AetherSettings::AetherSettings(QObject *parent)
     ensureConfigExists();
     reload();
 
+    const QString cfgDir = QFileInfo(m_configPath).absolutePath();
+    if (QDir(cfgDir).exists()) {
+        m_watcher.addPath(cfgDir);
+    }
     if (QFileInfo::exists(m_configPath)) {
         m_watcher.addPath(m_configPath);
     }
-    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this]() {
+    auto handleChange = [this]() {
         reload();
         if (QFileInfo::exists(m_configPath) && !m_watcher.files().contains(m_configPath)) {
             m_watcher.addPath(m_configPath);
         }
-    });
+    };
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, handleChange);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, handleChange);
 }
 
 QVariantList AetherSettings::defaultPinnedApps()

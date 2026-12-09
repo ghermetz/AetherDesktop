@@ -8,6 +8,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+class SystemEventMonitor;
+
 class StatusNotifierWatcherObj : public QObject
 {
     Q_OBJECT
@@ -127,6 +129,11 @@ public:
     Q_INVOKABLE void startNotificationServer();
     Q_INVOKABLE void clearNotifications();
     Q_INVOKABLE void dismissNotification(uint id);
+    /// True when the executable path is one of the Aether components (file name starts with "aether-").
+    static bool isAetherExecutable(const QString &exePath);
+
+    Q_INVOKABLE void invokeNotificationAction(uint id, const QString &actionKey);
+    Q_INVOKABLE void checkSystemUpdates();
     Q_INVOKABLE int badgeCountForApp(const QString &appId, const QString &label, const QStringList &cmds = {}) const;
 
     Q_INVOKABLE void activateTrayItem(const QString &service, const QString &path, int x, int y);
@@ -138,20 +145,26 @@ public:
     Q_INVOKABLE void toggleBluetoothDevice(const QString &mac, bool currentlyConnected);
 
 public Q_SLOTS:
-    // org.freedesktop.Notifications D-Bus methods
-    QStringList GetCapabilities();
-    uint Notify(const QString &appName,
-                uint replacesId,
-                const QString &appIcon,
-                const QString &summary,
-                const QString &body,
-                const QStringList &actions,
-                const QVariantMap &hints,
-                int expireTimeout);
-    void CloseNotification(uint id);
+    // org.freedesktop.Notifications D-Bus methods (Spec 1.2)
+    Q_SCRIPTABLE QStringList GetCapabilities();
+    Q_SCRIPTABLE void GetServerInformation(const QDBusMessage &msg);
+    Q_SCRIPTABLE uint Notify(const QString &appName,
+                             uint replacesId,
+                             const QString &appIcon,
+                             const QString &summary,
+                             const QString &body,
+                             const QStringList &actions,
+                             const QVariantMap &hints,
+                             int expireTimeout);
+    Q_SCRIPTABLE void CloseNotification(uint id);
+    // Aether-only extensions of the Notifications interface, used by the control panel. They are refused to
+    // any other client (see isTrustedCaller): a sandboxed application may talk to this interface.
+    Q_SCRIPTABLE void InvokeAction(uint id, const QString &actionKey, const QDBusMessage &msg);
+    Q_SCRIPTABLE void CheckSystemUpdates(const QDBusMessage &msg);
     void onUnityLauncherUpdate(const QString &appUri, const QVariantMap &properties);
 
 public:
+    static QStringList serverInformation();
     static void parseWpctlAudio(const QString &output,
                                 QVariantList &sinksOut,
                                 QVariantList &sourcesOut,
@@ -169,8 +182,15 @@ Q_SIGNALS:
     void bluetoothChanged();
     void badgesChanged();
     void trayItemsChanged();
+    // org.freedesktop.Notifications D-Bus signals (Spec 1.2)
+    Q_SCRIPTABLE void NotificationClosed(uint id, uint reason);
+    Q_SCRIPTABLE void ActionInvoked(uint id, const QString &actionKey);
+
+private Q_SLOTS:
+    void scheduleTrayRefresh();
 
 private:
+    void performInvokeAction(uint id, const QString &actionKey);
     void loadNotifications();
     void saveNotifications();
     void refreshTrayItems();
@@ -197,6 +217,7 @@ private:
     QFileSystemWatcher m_notifWatcher;
     QVariantList m_notifications;
     bool m_doNotDisturb = false;
+    bool m_isNotificationServer = false;
     uint m_nextNotifId = 1;
     QVariantMap m_unityBadges;
     int m_badgeRevision = 0;
@@ -207,5 +228,7 @@ private:
     QVariantList m_bluetoothDevices;
 
     StatusNotifierWatcherObj *m_sniWatcher = nullptr;
+    SystemEventMonitor *m_eventMonitor = nullptr;
     QVariantList m_trayItems;
+    bool m_trayRefreshScheduled = false;
 };
