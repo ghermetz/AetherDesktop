@@ -1,6 +1,9 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
+#include <QPoint>
+#include <QStringList>
 #include <QQmlEngine>
 #include <QWindow>
 
@@ -59,6 +62,19 @@ public:
 
     QString resolvedStartLogo() const;
 
+    /// Call on the press of a button that toggles a utility window (launcher, panel, layouts): the
+    /// utility closes itself when it loses focus, which the press itself causes, before the click ends.
+    /// Screen coordinates of the point of the bar where a tray icon's menu must attach: the icon's
+    /// horizontal centre (`localX`, in the bar's own coordinates) and the bar's edge facing the
+    /// screen's centre. The bar is a layer-shell surface, so its own coordinates are not screen ones.
+    Q_INVOKABLE QPoint barMenuAnchor(int localX) const;
+    Q_INVOKABLE void notePointerPress();
+
+    /// Opens the utility next to the dock executable, or closes it when it is shown (see
+    /// notePointerPress()). Public so that the toggle can be tested with a stand-in executable.
+    void toggleUtilityProcess(const QString &binaryName, const QStringList &args = {});
+    /// Records the running instances of one utility, as notePointerPress() does for the three it knows.
+    void snapshotUtility(const QString &binaryName);
     Q_INVOKABLE void openLauncher();
     Q_INVOKABLE void openControlPanel();
     Q_INVOKABLE void openControlPanelPage(int page);
@@ -66,6 +82,10 @@ public:
     Q_INVOKABLE void nextDesktop();
     Q_INVOKABLE void previousDesktop();
     Q_INVOKABLE void toggleShowDesktop();
+    /// Opens KWin's Overview effect (every window of the current desktop, plus the desktop grid).
+    Q_INVOKABLE void toggleOverview();
+    /// Opens KWin's window view with the windows of every virtual desktop.
+    Q_INVOKABLE void showAllWindows();
     Q_INVOKABLE QStringList runningAppIds(const QVariantList &pinnedApps) const;
     static QString utilityProcessPattern(const QString &executablePath);
     Q_INVOKABLE void positionPreviewWindow(QWindow *win, int iconCenterXInDock, int previewWidth, int edgeMargin, bool dockAtTop);
@@ -88,8 +108,9 @@ Q_SIGNALS:
     void resolvedStartLogoChanged();
 
 private:
-    void applyLayerShell();
-    void toggleUtilityProcess(const QString &binaryName, const QStringList &args = {});
+    void applyLayerShell(bool allowRemap = true);
+    void scheduleLayerShellUpdate();
+    static void invokeKWinShortcut(const QString &action);
     static QString detectDistroLogoName();
 
     QWindow *m_targetWindow = nullptr;
@@ -103,4 +124,7 @@ private:
     bool m_useDistroLogo = false;
     QString m_customLogoPath;
     QString m_distroLogoName;
+    bool m_layerUpdateScheduled = false;
+    struct PressSnapshot { QStringList commandLines; qint64 takenAtMs = 0; };
+    QHash<QString, PressSnapshot> m_pressSnapshots; // executable name -> instances running at the press
 };

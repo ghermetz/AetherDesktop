@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Dialogs as Dialogs
 import QtQuick.Effects
 import QtQuick.Layouts
 import Aether.DesignSystem
@@ -54,6 +55,41 @@ Window {
         id: sysInfo
     }
 
+    NetworkManagerHelper {
+        id: netHelper
+    }
+
+    KeyboardLayoutHelper {
+        id: kbdHelper
+    }
+
+    // Sets the wallpaper from a path after checking it is an image the wallpaper window can show.
+    property string wallpaperError: ""
+    function chooseWallpaper(path) {
+        var p = path.trim()
+        if (p.length === 0) { AetherSettings.wallpaperPath = ""; wallpaperError = ""; return }
+        if (!sysInfo.isUsableWallpaper(p)) {
+            wallpaperError = qsTr("Ce fichier n'est pas une image utilisable (JPEG, PNG, WebP ou BMP, 100 Mo au plus).")
+            return
+        }
+        wallpaperError = ""
+        AetherSettings.wallpaperPath = p
+    }
+
+    Dialogs.FileDialog {
+        id: wallpaperDialog
+        title: qsTr("Choisir un fond d'écran")
+        nameFilters: [qsTr("Images (*.jpg *.jpeg *.png *.webp *.bmp)")]
+        onAccepted: settingsWin.chooseWallpaper(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
+    }
+
+    Dialogs.FileDialog {
+        id: vpnFileDialog
+        title: qsTr("Importer un VPN")
+        nameFilters: [qsTr("Configurations VPN (*.ovpn *.conf)")]
+        onAccepted: netHelper.importVpn(selectedFile.toString().replace(/^file:\/\//, ""))
+    }
+
     SystemTrayBackend {
         id: trayBackend
         Component.onCompleted: {
@@ -78,34 +114,49 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale()
-            settingsWin.timeNow = fr.toString(now, "HH:mm:ss")
-            settingsWin.dateNow = fr.toString(now, "dddd d MMMM yyyy")
+            var loc = Qt.locale()
+            // The session's short time format with the seconds added after the minutes.
+            settingsWin.timeNow = loc.toString(now, loc.timeFormat(Locale.ShortFormat).replace("mm", "mm:ss"))
+            settingsWin.dateNow = loc.toString(now, loc.dateFormat(Locale.LongFormat))
         }
     }
 
+    Component.onCompleted: {
+        if (settingsWin.currentPage === 17) settingsWin.currentPage = 3
+    }
+
     readonly property var allCategories: [
-        { idx: 3,  section: "Connectivité",    icon: "network-wireless-signal-excellent-symbolic", label: "Wi-Fi & Réseau",       keys: "wifi reseau ethernet ip" },
-        { idx: 6,  section: "Connectivité",    icon: "bluetooth-active-symbolic",                  label: "Bluetooth",            keys: "bluetooth audio peripheriques" },
-        { idx: 0,  section: "Personnalisation",icon: "preferences-desktop-theme-symbolic",         label: "Apparence & Verre",    keys: "theme sombre clair verre fond" },
-        { idx: 1,  section: "Personnalisation",icon: "view-grid-symbolic",                         label: "Barre & Dock",         keys: "barre taches dock epingle hauteur" },
-        { idx: 7,  section: "Système",         icon: "audio-volume-high-symbolic",                 label: "Son",                  keys: "son volume audio micro sortie entree" },
-        { idx: 2,  section: "Système",         icon: "video-display-symbolic",                     label: "Écrans & Fenêtres",    keys: "ecran moniteur resolution fenetre snap" },
-        { idx: 8,  section: "Système",         icon: "system-shutdown-symbolic",                   label: "Alimentation & Session", keys: "energie batterie verrouiller session" },
-        { idx: 9,  section: "Système",         icon: "notifications-symbolic",                     label: "Notifications",        keys: "notifications ne pas deranger" },
-        { idx: 4,  section: "Système",         icon: "input-keyboard-symbolic",                    label: "Clavier & Raccourcis", keys: "clavier raccourcis touches" },
-        { idx: 10, section: "Système",         icon: "view-app-grid-symbolic",                     label: "Applications",         keys: "applications logiciels epingler" },
-        { idx: 11, section: "Système",         icon: "preferences-system-time-symbolic",           label: "Date, Heure & Région", keys: "date heure fuseau langue region" },
-        { idx: 5,  section: "Système",         icon: "help-about-symbolic",                        label: "À propos",             keys: "apropos systeme fedora noyau cpu ram" }
+        { idx: 3,  section: "Connectivité",    icon: "network-wireless-signal-excellent-symbolic", label: "Réseau, Wi-Fi & VPN",       keys: "wifi reseau ethernet ip dhcp dns vpn openvpn wireguard passerelle fixe adresse manuel connexion" },
+        { idx: 6,  section: "Connectivité",    icon: "bluetooth-active-symbolic",                  label: "Bluetooth",                 keys: "bluetooth audio peripheriques" },
+        { idx: 0,  section: "Personnalisation",icon: "preferences-desktop-theme-symbolic",         label: "Apparence & Verre",         keys: "theme sombre clair verre fond curseur souris pointeur lumiere nocturne bleue nuit" },
+        { idx: 1,  section: "Personnalisation",icon: "view-grid-symbolic",                         label: "Barre & Dock",              keys: "barre taches dock epingle hauteur" },
+        { idx: 7,  section: "Périphériques",   icon: "audio-volume-high-symbolic",                 label: "Son",                       keys: "son volume audio micro sortie entree" },
+        { idx: 2,  section: "Périphériques",   icon: "video-display-symbolic",                     label: "Écrans & Fenêtres",         keys: "ecran moniteur resolution fenetre snap" },
+        { idx: 12, section: "Périphériques",   icon: "input-mouse-symbolic",                       label: "Souris & Pavé tactile",     keys: "souris pointeur vitesse pave tactile touchpad defilement gaucher" },
+        { idx: 4,  section: "Périphériques",   icon: "input-keyboard-symbolic",                    label: "Clavier & Raccourcis",      keys: "clavier raccourcis touches" },
+        { idx: 10, section: "Applications",    icon: "view-app-grid-symbolic",                     label: "Applications",              keys: "applications logiciels epingler" },
+        { idx: 14, section: "Applications",    icon: "preferences-desktop-default-applications-symbolic", label: "Applications par défaut", keys: "defaut navigateur fichiers editeur xdg" },
+        { idx: 13, section: "Applications",    icon: "system-run-symbolic",                        label: "Démarrage automatique",     keys: "autostart demarrage lancement session" },
+        { idx: 9,  section: "Système",         icon: "notifications-symbolic",                     label: "Notifications",             keys: "notifications ne pas deranger" },
+        { idx: 8,  section: "Système",         icon: "system-shutdown-symbolic",                   label: "Alimentation & Session",    keys: "energie batterie profil performance verrouiller session" },
+        { idx: 16, section: "Système",         icon: "drive-harddisk-symbolic",                    label: "Stockage & Disques",        keys: "stockage disque espace partition volume ssd" },
+        { idx: 15, section: "Système",         icon: "security-high-symbolic",                     label: "Utilisateurs & Sécurité",   keys: "utilisateur compte securite selinux pare-feu firewall" },
+        { idx: 11, section: "Système",         icon: "preferences-system-time-symbolic",           label: "Date, Heure & Région",      keys: "date heure fuseau horaire langue region format 24h" },
+        { idx: 5,  section: "Système",         icon: "help-about-symbolic",                        label: "À propos",                  keys: "apropos systeme fedora noyau cpu ram" }
     ]
 
+    // Search ignores case and accents: "thème", "theme" and "THEME" all find the appearance page.
+    function plainText(text) {
+        return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    }
+
     function filteredCategories() {
-        var q = settingsWin.navSearch.trim().toLowerCase()
+        var q = settingsWin.plainText(settingsWin.navSearch.trim())
         if (q.length === 0) return settingsWin.allCategories
         var res = []
         for (var i = 0; i < settingsWin.allCategories.length; ++i) {
             var item = settingsWin.allCategories[i]
-            if (item.label.toLowerCase().indexOf(q) !== -1 || item.keys.indexOf(q) !== -1) {
+            if (settingsWin.plainText(item.label).indexOf(q) !== -1 || item.keys.indexOf(q) !== -1) {
                 res.push(item)
             }
         }
@@ -113,11 +164,18 @@ Window {
     }
 
     function openPage(idx) {
+        // Page 17 (connection profiles) used to be a page of its own: it is now a section of the network page.
+        if (idx === 17) idx = 3
         settingsWin.currentPage = idx
         if (idx === 2) sysInfo.refreshDisplays()
         if (idx === 3) { sysInfo.refreshNetwork(); trayBackend.refreshNetwork(); trayBackend.scanWifi() }
         if (idx === 6) trayBackend.refreshBluetooth()
         if (idx === 7) trayBackend.refreshAudio()
+        if (idx === 8) sysInfo.refreshPowerProfile()
+        if (idx === 12) sysInfo.refreshInputSettings()
+        if (idx === 13) sysInfo.refreshAutostart()
+        if (idx === 15) sysInfo.refreshSecurityInfo()
+        if (idx === 16) sysInfo.refreshStorage()
     }
 
     GlassBlur {
@@ -224,11 +282,21 @@ Window {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            // Page 0: Apparence & Verre
-            ColumnLayout {
+            // Page 0: Apparence & Verre (scrolls: it holds more cards than the smallest window shows)
+            Flickable {
                 visible: settingsWin.currentPage === 0
                 anchors.fill: parent
-                anchors.margins: Theme.spacing.xl
+                contentWidth: width
+                contentHeight: appearanceCol.implicitHeight + Theme.spacing.xl * 2
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: Controls.ScrollBar {}
+
+            ColumnLayout {
+                id: appearanceCol
+                x: Theme.spacing.xl
+                y: Theme.spacing.xl
+                width: parent.width - Theme.spacing.xl * 2
                 spacing: Theme.spacing.lg
 
                 Text {
@@ -310,33 +378,193 @@ Window {
                             onToggled: Theme.reducedMotion = checked
                         }
 
+                        Text {
+                            text: qsTr("Fond d'écran")
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.bodySize
+                            font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: Theme.spacing.sm
-                            AetherTextField {
-                                id: wallpaperField
+                            spacing: Theme.spacing.md
+
+                            Rectangle {
+                                implicitWidth: 160
+                                implicitHeight: 90
+                                radius: Theme.radius.sm
+                                color: Theme.colors.bgElevated
+                                border.width: 1
+                                border.color: Theme.colors.borderSubtle
+                                clip: true
+                                Image {
+                                    anchors.fill: parent
+                                    visible: AetherSettings.wallpaperPath.length > 0
+                                    source: AetherSettings.wallpaperPath.length > 0
+                                        ? "file://" + AetherSettings.wallpaperPath.split("/").map(encodeURIComponent).join("/") : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    sourceSize.width: 320
+                                    asynchronous: true
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: AetherSettings.wallpaperPath.length === 0
+                                    text: qsTr("Aurore Aether")
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                }
+                            }
+
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: AetherSettings.wallpaperPath
-                                placeholderText: qsTr("Chemin d'image de fond d'écran (vide = Aurore Aether)")
-                                onAccepted: AetherSettings.wallpaperPath = text.trim()
-                            }
-                            AetherButton {
-                                text: qsTr("Appliquer")
-                                variant: AetherButton.Variant.Primary
-                                onClicked: AetherSettings.wallpaperPath = wallpaperField.text.trim()
-                            }
-                            AetherButton {
-                                text: qsTr("Défaut")
-                                variant: AetherButton.Variant.Secondary
-                                onClicked: {
-                                    wallpaperField.text = ""
-                                    AetherSettings.wallpaperPath = ""
+                                spacing: Theme.spacing.sm
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: AetherSettings.wallpaperPath.length > 0 ? AetherSettings.wallpaperPath : qsTr("Fond par défaut (Aurore Aether)")
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideMiddle
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                }
+                                RowLayout {
+                                    spacing: Theme.spacing.sm
+                                    AetherButton {
+                                        text: qsTr("Choisir une image…")
+                                        variant: AetherButton.Variant.Primary
+                                        onClicked: wallpaperDialog.open()
+                                    }
+                                    AetherButton {
+                                        text: qsTr("Fond par défaut")
+                                        variant: AetherButton.Variant.Secondary
+                                        enabled: AetherSettings.wallpaperPath.length > 0
+                                        onClicked: settingsWin.chooseWallpaper("")
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: settingsWin.wallpaperError.length > 0
+                                    wrapMode: Text.Wrap
+                                    text: settingsWin.wallpaperError
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.statusDanger
                                 }
                             }
                         }
                     }
                 }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: cursorCol.implicitHeight + Theme.spacing.lg * 2
+                    ColumnLayout {
+                        id: cursorCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.md
+
+                        Text {
+                            text: qsTr("Curseur de la souris")
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.bodySize
+                            font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.spacing.sm
+                            Repeater {
+                                model: sysInfo.cursorThemes
+                                delegate: AetherButton {
+                                    id: cursorBtn
+                                    required property var modelData
+                                    implicitHeight: 30
+                                    text: cursorBtn.modelData.name
+                                    variant: sysInfo.cursorTheme === cursorBtn.modelData.id
+                                        ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                    onClicked: sysInfo.setCursor(cursorBtn.modelData.id, sysInfo.cursorSize)
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spacing.sm
+                            Text {
+                                text: qsTr("Taille")
+                                font.family: Theme.typography.familyUi
+                                font.pixelSize: Theme.typography.bodySize
+                                color: Theme.colors.textSecondary
+                            }
+                            Repeater {
+                                model: [16, 24, 32, 48, 64]
+                                delegate: AetherButton {
+                                    id: sizeBtn
+                                    required property int modelData
+                                    implicitHeight: 26
+                                    text: sizeBtn.modelData + " px"
+                                    variant: sysInfo.cursorSize === sizeBtn.modelData
+                                        ? AetherButton.Variant.Primary : AetherButton.Variant.Ghost
+                                    enabled: sysInfo.cursorTheme.length > 0
+                                    onClicked: sysInfo.setCursor(sysInfo.cursorTheme, sizeBtn.modelData)
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: sysInfo.cursorThemes.length === 0
+                            text: qsTr("Aucun thème de curseur trouvé.")
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: nightCol.implicitHeight + Theme.spacing.lg * 2
+                    ColumnLayout {
+                        id: nightCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.md
+
+                        AetherSwitch {
+                            text: qsTr("Lumière nocturne (réduit la lumière bleue des écrans)")
+                            checked: sysInfo.nightLightActive
+                            onToggled: sysInfo.setNightLight(checked, sysInfo.nightLightTemperature)
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spacing.md
+                            enabled: sysInfo.nightLightActive
+                            opacity: enabled ? 1.0 : 0.5
+                            Text {
+                                text: qsTr("Température (%1 K)").arg(Math.round(nightSlider.value))
+                                font.family: Theme.typography.familyUi
+                                font.pixelSize: Theme.typography.bodySize
+                                color: Theme.colors.textSecondary
+                            }
+                            Controls.Slider {
+                                id: nightSlider
+                                Layout.fillWidth: true
+                                from: 2500
+                                to: 6000
+                                stepSize: 100
+                                value: sysInfo.nightLightTemperature
+                                onMoved: sysInfo.setNightLight(true, Math.round(value))
+                            }
+                        }
+                    }
+                }
                 Item { Layout.fillHeight: true }
+            }
             }
 
             // Page 1: Barre & Dock
@@ -868,176 +1096,656 @@ Window {
                 }
             }
 
-            // Page 3: Wi-Fi & Réseau
-            ColumnLayout {
+            // Page 3: Réseau, Wi-Fi & VPN: everything about the network on one page
+            Flickable {
+                id: netPage
                 visible: settingsWin.currentPage === 3
                 anchors.fill: parent
-                anchors.margins: Theme.spacing.xl
-                spacing: Theme.spacing.md
+                contentWidth: width
+                contentHeight: netCol.implicitHeight + Theme.spacing.xl * 2
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: Controls.ScrollBar {}
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Wi-Fi & Réseau")
-                        font.family: Theme.typography.familyUi
-                        font.pixelSize: Theme.typography.titleLargeSize
-                        font.weight: Font.DemiBold
-                        color: Theme.colors.textPrimary
-                    }
-                    AetherButton {
-                        text: qsTr("Actualiser")
-                        variant: AetherButton.Variant.Secondary
-                        onClicked: { sysInfo.refreshNetwork(); trayBackend.refreshNetwork(); trayBackend.scanWifi() }
-                    }
+                // Editable copy of the selected connection profile.
+                property string fMethod4: "auto"
+                property string fAddress: ""
+                property string fPrefix: "24"
+                property string fGateway: ""
+                property string fDns: ""
+                property bool fIgnoreAutoDns: false
+                property string fMethod6: "auto"
+                property bool fAutoconnect: true
+                readonly property bool isVpn: netHelper.current.kind === "vpn" || netHelper.current.kind === "wireguard"
+
+                function loadForm() {
+                    var c = netHelper.current
+                    fMethod4 = c.method4 || "auto"
+                    fAddress = c.address || ""
+                    fPrefix = String(c.prefix || 24)
+                    fGateway = c.gateway || ""
+                    fDns = c.dns || ""
+                    fIgnoreAutoDns = c.ignoreAutoDns === true
+                    fMethod6 = c.method6 || "auto"
+                    fAutoconnect = c.autoconnect !== false
                 }
 
-                AetherCard {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: wifiSetCol.implicitHeight + Theme.spacing.md * 2
-                    ColumnLayout {
-                        id: wifiSetCol
-                        anchors.fill: parent
-                        spacing: Theme.spacing.xs
+                Connections {
+                    target: netHelper
+                    function onCurrentChanged() { netPage.loadForm() }
+                }
+
+                onVisibleChanged: if (visible) netHelper.refresh()
+
+                ColumnLayout {
+                    id: netCol
+                    x: Theme.spacing.xl
+                    y: Theme.spacing.xl
+                    width: netPage.width - Theme.spacing.xl * 2
+                    spacing: Theme.spacing.md
+
+                    RowLayout {
+                        Layout.fillWidth: true
                         Text {
-                            text: qsTr("État actuel : ") + trayBackend.networkLabel
-                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                            Layout.fillWidth: true
+                            text: qsTr("Réseau, Wi-Fi & VPN")
+                            font.family: Theme.typography.familyUi
+                            font.pixelSize: Theme.typography.titleLargeSize
+                            font.weight: Font.DemiBold
                             color: Theme.colors.textPrimary
                         }
-                        AetherSwitch {
-                            text: qsTr("Activer le Wi-Fi")
-                            checked: trayBackend.wifiEnabled
-                            onToggled: trayBackend.setWifiEnabled(checked)
+                        AetherButton {
+                            text: qsTr("Actualiser")
+                            variant: AetherButton.Variant.Secondary
+                            onClicked: { sysInfo.refreshNetwork(); trayBackend.refreshNetwork(); trayBackend.scanWifi(); netHelper.refresh() }
+                        }
+                        AetherButton {
+                            text: qsTr("Importer un VPN…")
+                            variant: AetherButton.Variant.Primary
+                            onClicked: vpnFileDialog.open()
                         }
                     }
-                }
 
-                Text {
-                    text: qsTr("Réseaux Wi-Fi à proximité")
-                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleMediumSize; font.weight: Font.DemiBold
-                    color: Theme.colors.textPrimary
-                }
-
-                ListView {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: Theme.spacing.xs
-                    model: trayBackend.wifiNetworks
-                    delegate: AetherCard {
-                        id: wifiItem
-                        required property var modelData
-                        width: ListView.view.width
-                        height: 46
-                        elevated: wifiItem.modelData.active
-                        RowLayout {
-                            anchors.fill: parent
-                            spacing: Theme.spacing.sm
-                            Text {
-                                Layout.fillWidth: true
-                                text: wifiItem.modelData.ssid
-                                textFormat: Text.PlainText
-                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
-                                font.weight: wifiItem.modelData.active ? Font.Bold : Font.Normal
-                                color: wifiItem.modelData.active ? Theme.colors.accentPrimary : Theme.colors.textPrimary
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                text: wifiItem.modelData.signal + "%"
-                                font.family: Theme.typography.familyMono; font.pixelSize: 11
-                                color: Theme.colors.textSecondary
-                            }
-                            AetherButton {
-                                implicitHeight: 26
-                                text: wifiItem.modelData.active ? qsTr("Connecté") : qsTr("Connecter")
-                                enabled: !wifiItem.modelData.active
-                                variant: wifiItem.modelData.active ? AetherButton.Variant.Ghost : AetherButton.Variant.Primary
-                                onClicked: trayBackend.connectWifi(wifiItem.modelData.ssid)
-                            }
-                        }
-                    }
-                }
-
-                Text {
-                    text: qsTr("Interfaces réseau")
-                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleMediumSize; font.weight: Font.DemiBold
-                    color: Theme.colors.textPrimary
-                }
-
-                Repeater {
-                    model: sysInfo.networkInterfaces
-                    delegate: AetherCard {
-                        id: netCard
-                        required property var modelData
+                    Text {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 42
-                        RowLayout {
+                        visible: netHelper.message.length > 0
+                        text: netHelper.message
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                        color: netHelper.messageIsError ? Theme.colors.statusDanger : Theme.colors.statusSuccess
+                    }
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: wifiSetCol.implicitHeight + Theme.spacing.md * 2
+                        ColumnLayout {
+                            id: wifiSetCol
                             anchors.fill: parent
+                            spacing: Theme.spacing.xs
                             Text {
-                                Layout.fillWidth: true
-                                text: netCard.modelData.name
-                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                                text: qsTr("État actuel : ") + trayBackend.networkLabel
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
                                 color: Theme.colors.textPrimary
                             }
+                            AetherSwitch {
+                                text: qsTr("Activer le Wi-Fi")
+                                checked: trayBackend.wifiEnabled
+                                onToggled: trayBackend.setWifiEnabled(checked)
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: qsTr("Réseaux Wi-Fi à proximité")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleMediumSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: trayBackend.wifiNetworks.length === 0
+                        text: trayBackend.wifiEnabled ? qsTr("Aucun réseau Wi-Fi détecté.") : qsTr("Le Wi-Fi est désactivé.")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                        color: Theme.colors.textSecondary
+                    }
+
+                    Repeater {
+                        model: trayBackend.wifiNetworks
+                        delegate: AetherCard {
+                            id: wifiItem
+                            required property var modelData
+                            // A protected network seen for the first time needs its passphrase; one that has a
+                            // profile (or no protection) connects directly.
+                            readonly property bool isOpen: wifiItem.modelData.security === qsTr("Ouvert")
+                            readonly property bool hasProfile: netHelper.connections.some(function(c) {
+                                return c.kind === "wifi" && c.name === wifiItem.modelData.ssid })
+                            property bool askPassword: false
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: wifiItem.askPassword ? 98 : 46
+                            elevated: wifiItem.modelData.active
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: Theme.spacing.xs
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacing.sm
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: wifiItem.modelData.ssid
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                                        font.weight: wifiItem.modelData.active ? Font.Bold : Font.Normal
+                                        color: wifiItem.modelData.active ? Theme.colors.accentPrimary : Theme.colors.textPrimary
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        text: wifiItem.modelData.security
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                        color: Theme.colors.textSecondary
+                                    }
+                                    Text {
+                                        text: wifiItem.modelData.signal + "%"
+                                        font.family: Theme.typography.familyMono; font.pixelSize: 11
+                                        color: Theme.colors.textSecondary
+                                    }
+                                    AetherButton {
+                                        implicitHeight: 26
+                                        text: wifiItem.modelData.active ? qsTr("Connecté") : qsTr("Connecter")
+                                        enabled: !wifiItem.modelData.active
+                                        variant: wifiItem.modelData.active ? AetherButton.Variant.Ghost : AetherButton.Variant.Primary
+                                        onClicked: {
+                                            if (wifiItem.isOpen || wifiItem.hasProfile) {
+                                                trayBackend.connectWifi(wifiItem.modelData.ssid)
+                                            } else {
+                                                wifiItem.askPassword = !wifiItem.askPassword
+                                            }
+                                        }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: wifiItem.askPassword
+                                    spacing: Theme.spacing.sm
+                                    AetherTextField {
+                                        id: wifiPassword
+                                        Layout.fillWidth: true
+                                        echoMode: TextInput.Password
+                                        placeholderText: qsTr("Phrase secrète du réseau")
+                                        onAccepted: wifiConnectBtn.clicked()
+                                    }
+                                    AetherButton {
+                                        id: wifiConnectBtn
+                                        text: qsTr("Se connecter")
+                                        variant: AetherButton.Variant.Primary
+                                        enabled: wifiPassword.text.length >= 8
+                                        onClicked: {
+                                            netHelper.connectWifi(wifiItem.modelData.ssid, wifiPassword.text)
+                                            wifiPassword.text = ""
+                                            wifiItem.askPassword = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.topMargin: Theme.spacing.sm
+                        text: qsTr("Connexions, adresse IP & VPN")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleMediumSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !netHelper.available
+                        text: qsTr("NetworkManager (nmcli) n'est pas installé : les connexions ne sont pas modifiables.")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                        color: Theme.colors.statusWarning
+                    }
+
+                    Repeater {
+                        model: netHelper.connections
+                        delegate: AetherCard {
+                            id: connCard
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 52
+                            elevated: netHelper.current.uuid === connCard.modelData.uuid
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: Theme.spacing.sm
+                                Rectangle {
+                                    implicitWidth: 8; implicitHeight: 8; radius: 4
+                                    color: connCard.modelData.active ? Theme.colors.statusSuccess : Theme.colors.textSecondary
+                                    opacity: connCard.modelData.active ? 1.0 : 0.35
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: connCard.modelData.name
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                                        font.weight: connCard.modelData.active ? Font.DemiBold : Font.Normal
+                                        color: Theme.colors.textPrimary
+                                    }
+                                    Text {
+                                        text: connCard.modelData.kind === "ethernet" ? qsTr("Ethernet")
+                                            : connCard.modelData.kind === "wifi" ? qsTr("Wi-Fi")
+                                            : connCard.modelData.kind === "wireguard" ? qsTr("VPN WireGuard") : qsTr("VPN")
+                                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                        color: Theme.colors.textSecondary
+                                    }
+                                }
+                                Text {
+                                    text: netHelper.current.uuid === connCard.modelData.uuid ? qsTr("Modifier ▾") : qsTr("Modifier")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.accentPrimary
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (netHelper.current.uuid === connCard.modelData.uuid) netHelper.closeCurrent()
+                                    else netHelper.load(connCard.modelData.uuid)
+                                }
+                            }
+                        }
+                    }
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: editCol.implicitHeight + Theme.spacing.lg * 2
+                        visible: !!netHelper.current.uuid
+                        elevated: true
+                        ColumnLayout {
+                            id: editCol
+                            anchors.fill: parent
+                            spacing: Theme.spacing.md
+
                             Text {
-                                text: netCard.modelData.ip
-                                font.family: Theme.typography.familyMono; font.pixelSize: 11
-                                color: netCard.modelData.up ? Theme.colors.statusSuccess : Theme.colors.textSecondary
+                                Layout.fillWidth: true
+                                text: netHelper.current.name || ""
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleMediumSize; font.weight: Font.DemiBold
+                                color: Theme.colors.textPrimary
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: (netHelper.current.liveAddress || "").length > 0
+                                wrapMode: Text.Wrap
+                                text: qsTr("Actuellement : %1 · passerelle %2 · DNS %3")
+                                    .arg(netHelper.current.liveAddress || "—").arg(netHelper.current.liveGateway || "—")
+                                    .arg(netHelper.current.liveDns || "—")
+                                font.family: Theme.typography.familyMono; font.pixelSize: Theme.typography.captionSize
+                                color: Theme.colors.textSecondary
+                            }
+
+                            RowLayout {
+                                spacing: Theme.spacing.sm
+                                AetherButton {
+                                    text: qsTr("Se connecter")
+                                    variant: AetherButton.Variant.Primary
+                                    onClicked: netHelper.activate(netHelper.current.uuid)
+                                }
+                                AetherButton {
+                                    text: qsTr("Se déconnecter")
+                                    variant: AetherButton.Variant.Secondary
+                                    onClicked: netHelper.deactivate(netHelper.current.uuid)
+                                }
+                                AetherButton {
+                                    text: qsTr("Supprimer")
+                                    variant: AetherButton.Variant.Ghost
+                                    onClicked: confirmAction.confirm(qsTr("Supprimer cette connexion ?"),
+                                        qsTr("Le profil « %1 » sera effacé de NetworkManager.").arg(netHelper.current.name),
+                                        function() { netHelper.remove(netHelper.current.uuid) })
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: netPage.isVpn
+                                wrapMode: Text.Wrap
+                                text: qsTr("Les paramètres d'un VPN viennent de son fichier de configuration : importez-le de nouveau pour les modifier.")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                color: Theme.colors.textSecondary
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: !netPage.isVpn
+                                spacing: Theme.spacing.md
+
+                                Text {
+                                    text: qsTr("Adresse IPv4")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                }
+                                RowLayout {
+                                    spacing: Theme.spacing.sm
+                                    AetherButton {
+                                        text: qsTr("Automatique (DHCP)")
+                                        variant: netPage.fMethod4 === "auto" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                        onClicked: netPage.fMethod4 = "auto"
+                                    }
+                                    AetherButton {
+                                        text: qsTr("Manuel (IP fixe)")
+                                        variant: netPage.fMethod4 === "manual" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                        onClicked: netPage.fMethod4 = "manual"
+                                    }
+                                }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    visible: netPage.fMethod4 === "manual"
+                                    columns: 2
+                                    columnSpacing: Theme.spacing.md
+                                    rowSpacing: Theme.spacing.sm
+                                    Text { text: qsTr("Adresse"); color: Theme.colors.textSecondary; font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize }
+                                    AetherTextField {
+                                        Layout.fillWidth: true
+                                        text: netPage.fAddress
+                                        placeholderText: "192.168.1.50"
+                                        inputMethodHints: Qt.ImhPreferNumbers
+                                        onTextEdited: netPage.fAddress = text
+                                    }
+                                    Text { text: qsTr("Préfixe"); color: Theme.colors.textSecondary; font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize }
+                                    AetherTextField {
+                                        Layout.preferredWidth: 90
+                                        text: netPage.fPrefix
+                                        placeholderText: "24"
+                                        inputMethodHints: Qt.ImhDigitsOnly
+                                        onTextEdited: netPage.fPrefix = text
+                                    }
+                                    Text { text: qsTr("Passerelle"); color: Theme.colors.textSecondary; font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize }
+                                    AetherTextField {
+                                        Layout.fillWidth: true
+                                        text: netPage.fGateway
+                                        placeholderText: "192.168.1.1"
+                                        inputMethodHints: Qt.ImhPreferNumbers
+                                        onTextEdited: netPage.fGateway = text
+                                    }
+                                }
+
+                                Text {
+                                    text: qsTr("Serveurs DNS")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                }
+                                AetherTextField {
+                                    Layout.fillWidth: true
+                                    text: netPage.fDns
+                                    placeholderText: qsTr("1.1.1.1 9.9.9.9 (3 au plus, séparés par des espaces)")
+                                    onTextEdited: netPage.fDns = text
+                                }
+                                AetherSwitch {
+                                    text: qsTr("Ignorer les DNS fournis par le réseau (DHCP)")
+                                    checked: netPage.fIgnoreAutoDns
+                                    onToggled: netPage.fIgnoreAutoDns = checked
+                                }
+
+                                Text {
+                                    text: qsTr("IPv6")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                }
+                                RowLayout {
+                                    spacing: Theme.spacing.sm
+                                    AetherButton {
+                                        text: qsTr("Automatique")
+                                        variant: netPage.fMethod6 === "auto" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                        onClicked: netPage.fMethod6 = "auto"
+                                    }
+                                    AetherButton {
+                                        text: qsTr("Désactivé")
+                                        variant: netPage.fMethod6 === "disabled" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                        onClicked: netPage.fMethod6 = "disabled"
+                                    }
+                                }
+
+                                AetherSwitch {
+                                    text: qsTr("Se connecter automatiquement")
+                                    checked: netPage.fAutoconnect
+                                    onToggled: netPage.fAutoconnect = checked
+                                }
+
+                                RowLayout {
+                                    spacing: Theme.spacing.sm
+                                    AetherButton {
+                                        text: qsTr("Appliquer")
+                                        variant: AetherButton.Variant.Primary
+                                        enabled: !netHelper.busy
+                                        onClicked: netHelper.applyIp(netHelper.current.uuid, {
+                                            method4: netPage.fMethod4, address: netPage.fAddress,
+                                            prefix: parseInt(netPage.fPrefix), gateway: netPage.fGateway,
+                                            dns: netPage.fDns, ignoreAutoDns: netPage.fIgnoreAutoDns,
+                                            method6: netPage.fMethod6, autoconnect: netPage.fAutoconnect })
+                                    }
+                                    AetherButton {
+                                        text: qsTr("Annuler")
+                                        variant: AetherButton.Variant.Ghost
+                                        onClicked: netPage.loadForm()
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: qsTr("Appliquer reconnecte brièvement la connexion si elle est active.")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.topMargin: Theme.spacing.sm
+                        text: qsTr("Interfaces réseau")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleMediumSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+
+                    Repeater {
+                        model: sysInfo.networkInterfaces
+                        delegate: AetherCard {
+                            id: netCard
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 42
+                            RowLayout {
+                                anchors.fill: parent
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: netCard.modelData.name
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                                    color: Theme.colors.textPrimary
+                                }
+                                Text {
+                                    text: netCard.modelData.ip
+                                    font.family: Theme.typography.familyMono; font.pixelSize: 11
+                                    color: netCard.modelData.up ? Theme.colors.statusSuccess : Theme.colors.textSecondary
+                                }
                             }
                         }
                     }
                 }
             }
-
             // Page 4: Clavier & Raccourcis
-            ColumnLayout {
+            Flickable {
                 visible: settingsWin.currentPage === 4
                 anchors.fill: parent
-                anchors.margins: Theme.spacing.xl
-                spacing: Theme.spacing.md
+                contentWidth: width
+                contentHeight: kbdCol.implicitHeight + Theme.spacing.xl * 2
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: Controls.ScrollBar {}
 
-                Text {
-                    text: qsTr("Clavier & Raccourcis principaux")
-                    font.family: Theme.typography.familyUi
-                    font.pixelSize: Theme.typography.titleLargeSize
-                    font.weight: Font.DemiBold
-                    color: Theme.colors.textPrimary
-                }
+                onVisibleChanged: if (visible) kbdHelper.refresh()
 
-                ListView {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    spacing: Theme.spacing.xs
-                    model: [
-                        { key: "Super / Alt+F1", desc: "Menu Démarrer Aether" },
-                        { key: "Super+Z", desc: "Dispositions multi-fenêtres (2, 3, 4 coins)" },
-                        { key: "Super+L", desc: "Verrouiller la session" },
-                        { key: "Super+E", desc: "Gestionnaire de fichiers (pcmanfm-qt)" },
-                        { key: "Ctrl+Alt+T / Super+T", desc: "Terminal rapide (konsole)" },
-                        { key: "Super+I", desc: "Panneau latéral rapide" },
-                        { key: "Super+Maj+S / Impr.", desc: "Capture d'écran (Spectacle)" },
-                        { key: "Super+Haut/Bas/G/D", desc: "Maximiser / Caler les fenêtres" }
-                    ]
-                    delegate: AetherCard {
-                        id: scCard
-                        required property var modelData
-                        width: ListView.view.width
-                        height: 46
-                        RowLayout {
+                ColumnLayout {
+                    id: kbdCol
+                    x: Theme.spacing.xl
+                    y: Theme.spacing.xl
+                    width: parent.width - Theme.spacing.xl * 2
+                    spacing: Theme.spacing.md
+
+                    Text {
+                        text: qsTr("Clavier & Raccourcis")
+                        font.family: Theme.typography.familyUi
+                        font.pixelSize: Theme.typography.titleLargeSize
+                        font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+
+                    AetherCard {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: layoutCol.implicitHeight + Theme.spacing.lg * 2
+                        ColumnLayout {
+                            id: layoutCol
                             anchors.fill: parent
+                            spacing: Theme.spacing.sm
+
                             Text {
-                                Layout.fillWidth: true
-                                text: scCard.modelData.desc
+                                text: qsTr("Disposition du clavier")
                                 font.family: Theme.typography.familyUi
                                 font.pixelSize: Theme.typography.bodySize
+                                font.weight: Font.DemiBold
                                 color: Theme.colors.textPrimary
                             }
+
+                            Repeater {
+                                model: kbdHelper.layouts
+                                delegate: RowLayout {
+                                    id: layoutRow
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacing.sm
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: layoutRow.modelData.label
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        font.family: Theme.typography.familyUi
+                                        font.pixelSize: Theme.typography.bodySize
+                                        font.weight: layoutRow.modelData.active ? Font.DemiBold : Font.Normal
+                                        color: Theme.colors.textPrimary
+                                    }
+                                    Text {
+                                        text: layoutRow.modelData.id
+                                        font.family: Theme.typography.familyMono
+                                        font.pixelSize: 11
+                                        color: Theme.colors.textSecondary
+                                    }
+                                    AetherButton {
+                                        implicitHeight: 26
+                                        text: layoutRow.modelData.active ? qsTr("Active") : qsTr("Utiliser")
+                                        enabled: !layoutRow.modelData.active
+                                        variant: layoutRow.modelData.active ? AetherButton.Variant.Ghost : AetherButton.Variant.Primary
+                                        onClicked: kbdHelper.activate(layoutRow.modelData.index)
+                                    }
+                                    AetherButton {
+                                        implicitHeight: 26
+                                        text: qsTr("Retirer")
+                                        visible: kbdHelper.layouts.length > 1
+                                        variant: AetherButton.Variant.Ghost
+                                        onClicked: kbdHelper.remove(layoutRow.modelData.index)
+                                    }
+                                }
+                            }
+
+                            AetherTextField {
+                                id: layoutSearch
+                                Layout.fillWidth: true
+                                visible: kbdHelper.canAdd
+                                placeholderText: qsTr("Ajouter une disposition : tapez une langue (allemand, dvorak, suisse…)")
+                            }
+
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Theme.spacing.xs
+                                visible: layoutSearch.text.trim().length > 0
+                                Repeater {
+                                    model: layoutSearch.text.trim().length > 0 ? kbdHelper.search(layoutSearch.text) : []
+                                    delegate: AetherButton {
+                                        id: addBtn
+                                        required property var modelData
+                                        implicitHeight: 28
+                                        text: addBtn.modelData.label
+                                        variant: AetherButton.Variant.Secondary
+                                        onClicked: { kbdHelper.add(addBtn.modelData.id); layoutSearch.text = "" }
+                                    }
+                                }
+                            }
+
                             Text {
-                                text: scCard.modelData.key
-                                font.family: Theme.typography.familyMono
-                                font.pixelSize: 11
-                                color: Theme.colors.accentPrimary
+                                Layout.fillWidth: true
+                                visible: kbdHelper.message.length > 0
+                                text: kbdHelper.message
+                                wrapMode: Text.Wrap
+                                font.family: Theme.typography.familyUi
+                                font.pixelSize: Theme.typography.captionSize
+                                color: Theme.colors.textSecondary
+                            }
+                        }
+                    }
+
+                    Text {
+                        Layout.topMargin: Theme.spacing.sm
+                        text: qsTr("Raccourcis principaux")
+                        font.family: Theme.typography.familyUi
+                        font.pixelSize: Theme.typography.titleMediumSize
+                        font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+
+                    Repeater {
+                        model: [
+                            { key: "Alt+F1 / Super+Espace / Super+R", desc: "Menu Démarrer Aether" },
+                            { key: "Super+I", desc: "Panneau de contrôle et notifications" },
+                            { key: "Super+W", desc: "Vue d'ensemble des fenêtres" },
+                            { key: "Super+Tab", desc: "Toutes les fenêtres de tous les bureaux" },
+                            { key: "Alt+Tab / Alt+Maj+Tab", desc: "Passer d'une fenêtre à l'autre" },
+                            { key: "Super+Z", desc: "Dispositions multi-fenêtres (2, 3, 4 coins)" },
+                            { key: "Super+Haut / Bas / Gauche / Droite", desc: "Maximiser, restaurer, caler à moitié d'écran" },
+                            { key: "Super+Pg bas", desc: "Réduire la fenêtre" },
+                            { key: "F11", desc: "Plein écran" },
+                            { key: "Alt+F4", desc: "Fermer la fenêtre" },
+                            { key: "Super+D", desc: "Afficher le bureau" },
+                            { key: "Super+Ctrl+flèches", desc: "Changer de bureau virtuel" },
+                            { key: "Super+Maj+Gauche / Droite", desc: "Envoyer la fenêtre sur un autre bureau" },
+                            { key: "Super+Maj+T", desc: "Éditeur de tuiles KWin" },
+                            { key: "Super+L", desc: "Verrouiller la session" },
+                            { key: "Super+E", desc: "Gestionnaire de fichiers" },
+                            { key: "Ctrl+Alt+T / Super+T", desc: "Terminal" },
+                            { key: "Super+Maj+S / Impr. écran", desc: "Capture d'écran (Spectacle)" }
+                        ]
+                        delegate: AetherCard {
+                            id: scCard
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 46
+                            RowLayout {
+                                anchors.fill: parent
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: scCard.modelData.desc
+                                    font.family: Theme.typography.familyUi
+                                    font.pixelSize: Theme.typography.bodySize
+                                    color: Theme.colors.textPrimary
+                                }
+                                Text {
+                                    text: scCard.modelData.key
+                                    font.family: Theme.typography.familyMono
+                                    font.pixelSize: 11
+                                    color: Theme.colors.accentPrimary
+                                }
                             }
                         }
                     }
@@ -1338,6 +2046,50 @@ Window {
 
                 AetherCard {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: ppCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: ppCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.sm
+
+                        Text {
+                            text: qsTr("Profil d'énergie (PowerProfiles / tuned)")
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+                        Text {
+                            text: qsTr("Ajuste l'équilibre entre performances CPU/GPU et consommation électrique.")
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spacing.sm
+                            AetherButton {
+                                Layout.fillWidth: true
+                                text: qsTr("Économie d'énergie")
+                                variant: sysInfo.powerProfile === "power-saver" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                onClicked: sysInfo.setPowerProfile("power-saver")
+                            }
+                            AetherButton {
+                                Layout.fillWidth: true
+                                text: qsTr("Équilibré")
+                                variant: sysInfo.powerProfile === "balanced" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                onClicked: sysInfo.setPowerProfile("balanced")
+                            }
+                            AetherButton {
+                                Layout.fillWidth: true
+                                text: qsTr("Performances")
+                                variant: sysInfo.powerProfile === "performance" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                onClicked: sysInfo.setPowerProfile("performance")
+                            }
+                        }
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
                     Layout.preferredHeight: pwrCol.implicitHeight + Theme.spacing.lg * 2
                     ColumnLayout {
                         id: pwrCol
@@ -1578,13 +2330,438 @@ Window {
                             color: Theme.colors.textSecondary
                         }
                         Text {
-                            text: qsTr("Langue et format : Français (fr_FR) · Format 24 heures")
+                            text: qsTr("Langue et formats : %1 (%2) · %3")
+                                .arg(sysInfo.languageLabel).arg(sysInfo.localeName)
+                                .arg(sysInfo.uses24Hour ? qsTr("format 24 heures") : qsTr("format 12 heures"))
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                        Text {
+                            text: qsTr("Fuseau horaire : %1").arg(sysInfo.timeZoneLabel)
                             font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
                             color: Theme.colors.textSecondary
                         }
                     }
                 }
                 Item { Layout.fillHeight: true }
+            }
+
+            // Page 12: Souris & Pavé tactile
+            ColumnLayout {
+                visible: settingsWin.currentPage === 12
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                Text {
+                    text: qsTr("Souris & Pavé tactile")
+                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                    color: Theme.colors.textPrimary
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: inputCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: inputCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.md
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Vitesse du pointeur (%1)").arg(Math.round(ptrSpeedSlider.value * 100) + "%")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                                color: Theme.colors.textPrimary
+                            }
+                            AetherButton {
+                                implicitHeight: 26
+                                text: qsTr("Réinitialiser")
+                                variant: AetherButton.Variant.Ghost
+                                onClicked: sysInfo.applyInputSettings(0.0, false, false, false, true)
+                            }
+                        }
+
+                        Controls.Slider {
+                            id: ptrSpeedSlider
+                            Layout.fillWidth: true
+                            from: -1.0
+                            to: 1.0
+                            stepSize: 0.05
+                            value: sysInfo.pointerSpeed
+                            onMoved: sysInfo.applyInputSettings(value, sysInfo.pointerFlatProfile, sysInfo.naturalScroll, sysInfo.leftHanded, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Profil d'accélération plat (sans accélération — idéal jeu/précision)")
+                            checked: sysInfo.pointerFlatProfile
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, checked, sysInfo.naturalScroll, sysInfo.leftHanded, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Défilement naturel (inversé)")
+                            checked: sysInfo.naturalScroll
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, sysInfo.pointerFlatProfile, checked, sysInfo.leftHanded, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Mode gaucher (inverser les boutons gauche et droit)")
+                            checked: sysInfo.leftHanded
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, sysInfo.pointerFlatProfile, sysInfo.naturalScroll, checked, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            visible: sysInfo.hasTouchpad
+                            text: qsTr("Pavé tactile : toucher pour cliquer")
+                            checked: sysInfo.touchpadTapToClick
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, sysInfo.pointerFlatProfile, sysInfo.naturalScroll, sysInfo.leftHanded, checked)
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // Page 13: Démarrage automatique (Autostart)
+            ColumnLayout {
+                visible: settingsWin.currentPage === 13
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Démarrage automatique")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshAutostart()
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: addAutoRow.implicitHeight + Theme.spacing.md * 2
+                    RowLayout {
+                        id: addAutoRow
+                        anchors.fill: parent
+                        spacing: Theme.spacing.sm
+                        AetherTextField {
+                            id: autostartAddField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Ajouter par identifiant .desktop (ex. steam, org.kde.konsole)…")
+                        }
+                        AetherButton {
+                            text: qsTr("Ajouter")
+                            variant: AetherButton.Variant.Primary
+                            enabled: autostartAddField.text.trim().length > 0
+                            onClicked: {
+                                if (sysInfo.addAutostartApp(autostartAddField.text.trim())) {
+                                    autostartAddField.text = ""
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: sysInfo.autostartApps.length === 0
+                    text: qsTr("Aucune application configurée dans ~/.config/autostart.")
+                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                    color: Theme.colors.textSecondary
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: Theme.spacing.xs
+                    model: sysInfo.autostartApps
+                    delegate: AetherCard {
+                        id: autoCard
+                        required property var modelData
+                        width: ListView.view.width
+                        height: 60
+                        elevated: true
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: Theme.spacing.sm
+                            Image {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                sourceSize: Qt.size(32, 32)
+                                source: "image://theme/" + autoCard.modelData.icon
+                                fillMode: Image.PreserveAspectFit
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    text: autoCard.modelData.name
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                                    color: Theme.colors.textPrimary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    text: autoCard.modelData.fileName
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            AetherSwitch {
+                                checked: autoCard.modelData.enabled
+                                onToggled: sysInfo.setAutostartEnabled(autoCard.modelData.fileName, checked)
+                            }
+                            AetherButton {
+                                implicitWidth: 28; implicitHeight: 28
+                                text: "✕"
+                                variant: AetherButton.Variant.Ghost
+                                onClicked: sysInfo.removeAutostartApp(autoCard.modelData.fileName)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Page 14: Applications par défaut: one line per kind of file, from what is installed
+            Flickable {
+                visible: settingsWin.currentPage === 14
+                anchors.fill: parent
+                contentWidth: width
+                // Read when the page is shown (also when the window is opened on it), not at startup.
+                onVisibleChanged: if (visible) sysInfo.refreshDefaultApps()
+                Component.onCompleted: if (visible) sysInfo.refreshDefaultApps()
+                contentHeight: defAppsCol.implicitHeight + Theme.spacing.xl * 2
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Controls.ScrollBar.vertical: Controls.ScrollBar {}
+
+                ColumnLayout {
+                    id: defAppsCol
+                    x: Theme.spacing.xl
+                    y: Theme.spacing.xl
+                    width: parent.width - Theme.spacing.xl * 2
+                    spacing: Theme.spacing.md
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Applications par défaut")
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+                        AetherButton {
+                            text: qsTr("Actualiser")
+                            variant: AetherButton.Variant.Secondary
+                            onClicked: sysInfo.refreshDefaultApps()
+                        }
+                    }
+
+                    Repeater {
+                        model: sysInfo.defaultAppRoles
+                        delegate: AetherCard {
+                            id: roleCard
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: roleCol.implicitHeight + Theme.spacing.md * 2
+                            ColumnLayout {
+                                id: roleCol
+                                anchors.fill: parent
+                                spacing: Theme.spacing.sm
+                                Text {
+                                    text: roleCard.modelData.label
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacing.xs
+                                    Repeater {
+                                        model: roleCard.modelData.candidates
+                                        delegate: AetherButton {
+                                            id: appBtn
+                                            required property var modelData
+                                            implicitHeight: 28
+                                            text: appBtn.modelData.name
+                                            variant: roleCard.modelData.current === appBtn.modelData.id
+                                                ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                            onClicked: sysInfo.setDefaultApp(roleCard.modelData.mime, appBtn.modelData.id)
+                                        }
+                                    }
+                                }
+                                Text {
+                                    visible: roleCard.modelData.candidates.length === 0
+                                    text: qsTr("Aucune application installée pour ce type de fichier.")
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Page 15: Utilisateurs & Sécurité
+            ColumnLayout {
+                visible: settingsWin.currentPage === 15
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Utilisateurs & Sécurité")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshSecurityInfo()
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: secCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: secCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.sm
+
+                        Text {
+                            text: qsTr("Compte actif : %1").arg(sysInfo.currentUser)
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+                        Text {
+                            text: qsTr("Shell utilisateur : %1").arg(sysInfo.userShell)
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.colors.borderSubtle }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("SELinux (isolation système Fedora)")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                                color: Theme.colors.textPrimary
+                            }
+                            Text {
+                                text: sysInfo.selinuxStatus
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                color: sysInfo.selinuxStatus === "Enforcing" ? Theme.colors.statusSuccess : Theme.colors.statusWarning
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Pare-feu (firewalld)")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                                color: Theme.colors.textPrimary
+                            }
+                            Text {
+                                text: sysInfo.firewallStatus
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                color: sysInfo.firewallStatus.indexOf("Actif") === 0 ? Theme.colors.statusSuccess : Theme.colors.statusWarning
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // Page 16: Stockage & Disques
+            ColumnLayout {
+                visible: settingsWin.currentPage === 16
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Stockage & Disques")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshStorage()
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: Theme.spacing.sm
+                    model: sysInfo.storageVolumes
+                    delegate: AetherCard {
+                        id: volCard
+                        required property var modelData
+                        width: ListView.view.width
+                        height: 86
+                        elevated: true
+                        ColumnLayout {
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: volCard.modelData.name + " (" + volCard.modelData.mountPoint + ")"
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    text: volCard.modelData.fsType.toUpperCase()
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 8
+                                radius: Theme.radius.pill
+                                color: Theme.colors.bgSurface
+                                Rectangle {
+                                    width: parent.width * volCard.modelData.usedRatio
+                                    height: parent.height
+                                    radius: Theme.radius.pill
+                                    color: volCard.modelData.usedRatio > 0.85 ? Theme.colors.statusDanger
+                                         : (volCard.modelData.usedRatio > 0.70 ? Theme.colors.statusWarning : Theme.colors.accentPrimary)
+                                }
+                            }
+                            Text {
+                                text: qsTr("%1 utilisés sur %2 · %3 disponibles")
+                                    .arg(volCard.modelData.usedLabel)
+                                    .arg(volCard.modelData.totalLabel)
+                                    .arg(volCard.modelData.freeLabel)
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                color: Theme.colors.textSecondary
+                            }
+                        }
+                    }
+                }
             }
         }
     }

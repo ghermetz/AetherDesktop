@@ -52,32 +52,68 @@ python3 .agents/skills/qt-cpp-review/references/lint-scripts/qt_review_lint.py -
 
 ---
 
-## 4. Compositeur isolé (recette validée le 2026-11-30)
+## 4. Compositeur isolé (recette du 2026-11-30, rendue sûre le 2026-12-07)
+
+**À ne plus utiliser :** `dbus-run-session` seul. Son bus est bien privé, mais il garde les répertoires de services : chaque lancement du compositeur y démarrait des instances privées des portails et, sans espace de noms de montage, le portail de documents de la session réelle a perdu son montage — les applications Flatpak ne démarraient plus (`docs/audit/POST_AUDIT_REVIEW.md` §9, incident 8). La recette garde ce bus privé et ajoute deux protections indépendantes : **un espace de noms de montage à propagation privée** (rien de monté ou démonté ici n'atteint la session) et **un bus sans répertoire de services** (rien ne peut y être démarré).
 
 ```bash
-# 1. Environnement isolé : bus privé, config et cache temporaires
-export T=$(mktemp -d); mkdir -p "$T/config" "$T/cache"
-dbus-run-session -- bash -c '
-  export XDG_CONFIG_HOME='"$T"'/config XDG_CACHE_HOME='"$T"'/cache XDG_SESSION_TYPE=wayland
-  unset DISPLAY WAYLAND_DISPLAY
-  # 2. KWin virtuel : framebuffer virtuel, aucune fenêtre sur le bureau de l'utilisateur
-  kwin_wayland --virtual --no-lockscreen --no-kactivities \
-      --socket wayland-aether-test --width 1920 --height 1080 &
-  until [ -S "$XDG_RUNTIME_DIR/wayland-aether-test" ]; do sleep 0.1; done; sleep 1
-  export WAYLAND_DISPLAY=wayland-aether-test QT_QPA_PLATFORM=wayland QT_LOGGING_TO_CONSOLE=1
-  # 3. Composant à vérifier
-  ./build-audit-<nom>/bin/aether-launcher &     # ... attendre, capturer :
-  spectacle -b -n -f -o "$T/capture.png" -i
-  kill %1; kill %2'
+#!/bin/bash
+# Compositeur isolé à deux écrans : s'invoque lui-même dans des espaces de noms privés.
+# $BUILD : répertoire des binaires à vérifier ; $T : répertoire de travail (temporaire par défaut).
+T=${T:-$(mktemp -d)}
+if [[ -z ${AETHER_ISOLE:-} ]]; then
+    export T
+    exec unshare --user --map-root-user --mount --propagation private -- env AETHER_ISOLE=1 bash "$0" "$@"
+fi
+mkdir -p "$T"/{config,cache,data,state,bus}
+
+# 1. Bus de session sans répertoire de services : rien ne peut y être démarré, ni portail ni démon.
+cat > "$T/bus.conf" <<EOF
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=$T/bus</listen>
+  <policy context="default">
+    <allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/>
+  </policy>
+</busconfig>
+EOF
+coproc BUS { dbus-daemon --config-file="$T/bus.conf" --print-address; }
+IFS= read -r DBUS_SESSION_BUS_ADDRESS <&"${BUS[0]}"
+export DBUS_SESSION_BUS_ADDRESS
+trap 'kill "$BUS_PID" 2>/dev/null' EXIT
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ListActivatableNames   # attendu : org.freedesktop.DBus seul
+
+# 2. Configuration, caches, données et état temporaires : rien de la session n'est écrit.
+export XDG_CONFIG_HOME="$T/config" XDG_CACHE_HOME="$T/cache" XDG_DATA_HOME="$T/data" XDG_STATE_HOME="$T/state"
+export XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_LOGGING_TO_CONSOLE=1
+unset DISPLAY WAYLAND_DISPLAY
+
+# 3. KWin virtuel : framebuffer virtuel, aucune fenêtre sur le bureau de l'utilisateur ; deux sorties.
+kwin_wayland --virtual --no-lockscreen --no-kactivities --socket wayland-aether-test \
+    --width 1920 --height 1080 --output-count 2 &
+KWIN=$!
+until [[ -S $XDG_RUNTIME_DIR/wayland-aether-test ]]; do sleep 0.1; done; sleep 1
+export WAYLAND_DISPLAY=wayland-aether-test
+
+# 4. Composants à vérifier : attendre, interroger, capturer.
+"$BUILD"/aether-dock --exclusive &
+DOCK=$!
+trap 'kill "$DOCK" "$KWIN" "$BUS_PID" 2>/dev/null' EXIT
+sleep 4
+spectacle -b -n -f -o "$T/capture.png" -i
+echo "capture : $T/capture.png"
 ```
 
-Points vérifiés : `--virtual` rend dans un framebuffer (pas de fenêtre hôte) ; `spectacle -b -n -f -o <fichier> -i` capture l'écran virtuel (code de retour 0) ; la session live reste intacte (un seul dock, un seul KWin avant et après).
+Points vérifiés le 07/12, recette exécutée telle quelle : `ListActivatableNames` ne renvoie que `org.freedesktop.DBus` ; `org.freedesktop.portal.Desktop` est injoignable depuis l'intérieur ; `--virtual` rend dans un framebuffer (pas de fenêtre hôte) et `--output-count 2` crée deux sorties (`Virtual-0`, `Virtual-1`, côte à côte) ; `spectacle -b -n -f -o <fichier> -i` capture les deux écrans (code de retour 0) ; en sortie, plus aucun processus de test ni connecteur, et la session live est intacte (même dock, même KWin, montage `/run/user/<uid>/doc` toujours présent). L'utilisateur est ramené à root *à l'intérieur* des espaces de noms seulement : sans cette correspondance, l'espace de montage perd ses capacités dès le lancement du shell.
+
+**Lire le compositeur.** Un script KWin fait la passerelle : `org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript(chemin, nom)` renvoie un identifiant, `/Scripting/Script<identifiant> org.kde.kwin.Script.run` l'exécute, et le script rend son résultat par `callDBus("org.aether.Diag", "/Report", "org.aether.Diag", "Send", texte)` à un récepteur tenu par le harnais sur le bus privé. `workspace.windowList()` donne chaque fenêtre avec `resourceClass`, `output.name`, `frameGeometry` et `active`.
 
 **Piège** : par défaut, Qt envoie `qWarning()`/`qCDebug()` à **journald** dès que stderr n'est pas un terminal. Pour capturer stderr (avertissements QML, `TypeError`, `QSG_RENDER_TIMING`), définir `QT_LOGGING_TO_CONSOLE=1`. Sinon, lire le journal : `journalctl -o cat _COMM=aether-dock`.
 
 Métriques utiles : `QSG_INFO=1 QSG_RENDER_TIMING=1 QT_LOGGING_RULES="qt.scenegraph.time.*=true"` (lignes « time in renderer » = une par image rendue ; aucune ligne au repos = aucun rendu continu), `QT_LOGGING_RULES="qt.qml.binding.removal.info=true"` (chaque assignation impérative qui détruit une liaison), `/proc/<pid>/smaps_rollup` (PSS), `top -b -n 4 -d 3 -p <pid>` (échantillons 2 à 4 = CPU instantané).
 
-Le harnais utilisé pour cet audit est `build-audit-baseline/audit-logs/nested_harness.py` (non versionné) ; il est décrit ici pour être recréé si besoin.
+**Harnais.** `build-audit-baseline/audit-logs/nested_harness.py` (non versionné, audit du 30/11) lançait `dbus-run-session` lui-même : il refuse depuis le 07/12 de s'exécuter hors de la recette ci-dessus, et ses mesures restent à refaire dans celle-ci. Le scénario de deux écrans du 07/12 (pilote de barre, récepteur D-Bus, 14 contrôles) est conservé hors dépôt, ignoré par git, dans `build-audit-screens/nested/` — `run.sh` à lancer, `scenario.py`, `driver/` — avec ses journaux et ses captures dans `build-audit-screens/evidence/` ; il attend une installation provisoire de l'arbre à vérifier dans `build-audit-screens/stage/` (`cmake --install <compilation> --prefix`).
 
 ---
 

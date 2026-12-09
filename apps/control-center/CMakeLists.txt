@@ -9,6 +9,10 @@ qt_add_qml_module(aether-settings
     SOURCES
         SystemInfoHelper.h
         SystemInfoHelper.cpp
+        NetworkManagerHelper.h
+        NetworkManagerHelper.cpp
+        KeyboardLayoutHelper.h
+        KeyboardLayoutHelper.cpp
     QML_FILES
         SettingsWindow.qml
 )
@@ -19,10 +23,12 @@ target_compile_definitions(aether-settings PRIVATE
 
 target_link_libraries(aether-settings PRIVATE
     Qt6::Core
+    Qt6::DBus
     Qt6::Gui
     Qt6::Quick
     Qt6::Qml
     Qt6::Network
+    KF6::ConfigCore
     aether_design_system
     aether_components
 )

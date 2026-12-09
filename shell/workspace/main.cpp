@@ -3,6 +3,7 @@
 #include <QQmlApplicationEngine>
 
 #include "AetherQmlPaths.h"
+#include "ThemeIconProvider.h"
 #include <QQmlComponent>
 #include <QQuickWindow>
 #include <QScreen>
@@ -19,6 +20,7 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     addAetherQmlImportPath(engine, QStringLiteral("Aether.Wallpaper"));
+    engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
 
     QQmlComponent comp(&engine);
     comp.loadFromModule("Aether.Wallpaper", "WallpaperWindow");
@@ -37,6 +39,7 @@ int main(int argc, char *argv[])
         if (!window) {
             return;
         }
+        window->setProperty("showIcons", screen == QGuiApplication::primaryScreen());
         window->setScreen(screen);
         window->setGeometry(screen->geometry());
         if (auto *layerWindow = LayerShellQt::Window::get(window)) {

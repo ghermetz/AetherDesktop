@@ -5,6 +5,8 @@
 #include <QQuickWindow>
 #include <LayerShellQt/Window>
 
+#include "WindowScreen.h"
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
@@ -16,16 +18,22 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     addAetherQmlImportPath(engine, QStringLiteral("Aether.SnapLayouts"));
+    // A layer-shell surface that names no screen opens on the primary one.
+    QPointer<QScreen> screen = screenForShellWindow(app.arguments());
     QObject::connect(
         &engine,
         &QQmlApplicationEngine::objectCreated,
         &app,
-        [](QObject *obj, const QUrl &) {
+        [screen](QObject *obj, const QUrl &) {
             auto *window = qobject_cast<QQuickWindow *>(obj);
             if (!window) {
                 return;
             }
             if (auto *layerWindow = LayerShellQt::Window::get(window)) {
+                if (screen) {
+                    window->setScreen(screen);
+                    layerWindow->setScreen(screen);
+                }
                 layerWindow->setLayer(LayerShellQt::Window::LayerOverlay);
                 layerWindow->setAnchors(LayerShellQt::Window::AnchorBottom);
                 layerWindow->setMargins(QMargins(0, 0, 0, 10));

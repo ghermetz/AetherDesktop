@@ -1,4 +1,8 @@
+#include <QCoreApplication>
 #include <QPainter>
+#include <QProcess>
+#include <QScreen>
+#include <QWindow>
 #include <QTest>
 #include <QTemporaryDir>
 #include <QDir>
@@ -15,10 +19,50 @@
 #include "SnapController.h"
 #include "StoreBackend.h"
 #include "ThemeIconProvider.h"
+#include "WindowScreen.h"
 
 class TestShellControllers : public QObject
 {
     Q_OBJECT
+
+private:
+    // ---- Toggle of the utility windows (start button) -------------------------------------------
+    // A stand-in executable (a copy of `sleep`) named like a utility, next to the test binary, so that
+    // the real aether-launcher is never started.
+    static QString standInPath()
+    {
+        return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("aether-test-utility"));
+    }
+    static QStringList standInInstances()
+    {
+        QProcess pgrep;
+        pgrep.start(QStringLiteral("pgrep"), {QStringLiteral("-f"),
+                                              DockController::utilityProcessPattern(standInPath())});
+        pgrep.waitForFinished(5000);
+        return QString::fromLocal8Bit(pgrep.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    }
+    static bool waitForInstances(bool present)
+    {
+        for (int i = 0; i < 100; ++i) {
+            if (standInInstances().isEmpty() != present) {
+                return true;
+            }
+            QTest::qWait(50);
+        }
+        return false;
+    }
+    static void killStandIns()
+    {
+        QProcess::execute(QStringLiteral("pkill"), {QStringLiteral("-f"),
+                                                    DockController::utilityProcessPattern(standInPath())});
+    }
+
+    static bool installStandIn()
+    {
+        QFile::remove(standInPath());
+        const QString sleepBin = QStandardPaths::findExecutable(QStringLiteral("sleep"));
+        return !sleepBin.isEmpty() && QFile::copy(sleepBin, standInPath());
+    }
 
 private Q_SLOTS:
     void initTestCase()
@@ -193,6 +237,167 @@ private Q_SLOTS:
         QVERIFY(!re.match(QStringLiteral("tail -f /tmp/aether-launcher.log")).hasMatch());
         QVERIFY(!re.match(QStringLiteral("bash -c /opt/aether/bin/aether-launcher")).hasMatch());
         QVERIFY(!re.match(QStringLiteral("vim /home/user/shell/launcher/main.cpp")).hasMatch());
+    }
+
+    // The menu opened on the primary screen whatever the bar that was clicked.
+    void testShellWindowOpensOnTheNamedScreen()
+    {
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-launcher"),
+                                          QStringLiteral("--screen"), QStringLiteral("HDMI-A-2")}),
+                 QStringLiteral("HDMI-A-2"));
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-control-panel"),
+                                          QStringLiteral("--page=3"), QStringLiteral("--screen"), QStringLiteral("DP-1")}),
+                 QStringLiteral("DP-1"));
+
+        // A keyboard shortcut starts the window without a screen; an option without a value names none.
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-launcher")}), QString());
+        QCOMPARE(screenNameFromArguments({QStringLiteral("/usr/local/bin/aether-launcher"),
+                                          QStringLiteral("--screen")}), QString());
+
+        QCOMPARE(screenArguments(QStringLiteral("HDMI-A-2")),
+                 (QStringList{QStringLiteral("--screen"), QStringLiteral("HDMI-A-2")}));
+        QCOMPARE(screenArguments(QString()), QStringList());
+
+        // What a bar asks for is what is read back, with or without another argument before.
+        QCOMPARE(screenNameFromArguments(screenArguments(QStringLiteral("HDMI-A-2"))),
+                 QStringLiteral("HDMI-A-2"));
+        QCOMPARE(screenNameFromArguments(QStringList{QStringLiteral("--page=3")} + screenArguments(QStringLiteral("DP-1"))),
+                 QStringLiteral("DP-1"));
+
+        // The named screen, else the one KWin reports as active.
+        QCOMPARE(screenNameForShellWindow({QString(), QStringLiteral("--screen"), QStringLiteral("HDMI-A-2")},
+                                           QStringLiteral("HDMI-A-1")),
+                 QStringLiteral("HDMI-A-2"));
+        QCOMPARE(screenNameForShellWindow({QString()}, QStringLiteral("HDMI-A-1")), QStringLiteral("HDMI-A-1"));
+        QCOMPARE(screenNameForShellWindow({QString(), QStringLiteral("--screen")}, QStringLiteral("HDMI-A-1")),
+                 QStringLiteral("HDMI-A-1"));
+
+        // A name that no screen carries selects none: the compositor then chooses.
+        QCOMPARE(screenForShellWindow({QString(), QStringLiteral("--screen"), QStringLiteral("no-such-screen")},
+                                      QStringLiteral("no-such-screen")),
+                 nullptr);
+        QCOMPARE(screenNamed(QString()), nullptr);
+
+        // Without a window, no screen; with one, the name of its screen.
+        QWindow window;
+        QVERIFY(window.screen());
+        QCOMPARE(screenNameOf(nullptr), QString());
+        QCOMPARE(screenNameOf(&window), window.screen()->name());
+    }
+
+    // The bars of two screens: a second click closes the window of this screen; a window shown on
+    // the other screen gives way to the one requested here.
+    void testToggleOpensThenClosesTheUtility()
+    {
+        QVERIFY(installStandIn());
+        DockController dock;
+        // `sleep` takes the duration as its argument: it plays a window that stays open.
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(false));
+        killStandIns();
+        QFile::remove(standInPath());
+    }
+
+    // The bug: the utility closes itself when the press takes its focus, before the click ends; the
+    // click used to open a new one. With the press recorded, the click closes and stays closed.
+    void testClickAfterTheUtilityClosedItselfDoesNotReopenIt()
+    {
+        QVERIFY(installStandIn());
+        DockController dock;
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+
+        dock.snapshotUtility(QStringLiteral("aether-test-utility")); // the press
+        killStandIns();                                             // loses focus, quits by itself
+        QVERIFY(waitForInstances(false));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")}); // the click
+        QTest::qWait(400);
+        QVERIFY2(standInInstances().isEmpty(), "the click reopened a utility the user meant to close");
+
+        // Without a recorded press the same click opens it, as before.
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+        killStandIns();
+        QFile::remove(standInPath());
+    }
+
+    // A press recorded earlier must not turn a later, unrelated click into a close.
+    void testRecordedPressIsUsedOnce()
+    {
+        QVERIFY(installStandIn());
+        DockController dock;
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")});
+        QVERIFY(waitForInstances(true));
+        dock.snapshotUtility(QStringLiteral("aether-test-utility"));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")}); // closes
+        QVERIFY(waitForInstances(false));
+        dock.toggleUtilityProcess(QStringLiteral("aether-test-utility"), {QStringLiteral("30")}); // opens
+        QVERIFY(waitForInstances(true));
+        killStandIns();
+        QFile::remove(standInPath());
+    }
+
+    // The tray icon menu attaches to the bar in screen coordinates, not in the bar's own.
+    void testBarMenuAnchorIsInScreenCoordinates()
+    {
+        QWindow bar;
+        QScreen *screen = bar.screen();
+        QVERIFY(screen);
+        const QRect geo = screen->geometry();
+        bar.setWidth(400);
+        bar.setHeight(56);
+
+        DockController dock;
+        dock.setTargetWindow(&bar);
+        dock.setFullWidth(false);
+        dock.setPosition(QStringLiteral("bottom"));
+        bar.setWidth(400);
+        bar.setHeight(56);
+        QPoint p = dock.barMenuAnchor(100);
+        // The controller sizes the bar itself: expect from the size it left.
+        QCOMPARE(p.x(), geo.x() + (geo.width() - bar.width()) / 2 + 100);
+        QCOMPARE(p.y(), geo.y() + geo.height() - 6 - bar.height());
+
+        dock.setPosition(QStringLiteral("top"));
+        p = dock.barMenuAnchor(100);
+        QCOMPARE(p.y(), geo.y() + 6 + bar.height());
+
+        dock.setFullWidth(true);
+        p = dock.barMenuAnchor(100);
+        QCOMPARE(p.x(), geo.x() + 8 + 100);          // default side margin
+        QCOMPARE(p.y(), geo.y() + 6 + bar.height());  // full width: 6 px edge margin
+    }
+
+    void testUtilityRunsOnTheScreenOfItsBar()
+    {
+        const QString launcher = QStringLiteral("/usr/local/bin/aether-launcher ");
+
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-2")},
+                                    QStringLiteral("HDMI-A-2")));
+        QVERIFY(!utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1")},
+                                     QStringLiteral("HDMI-A-2")));
+
+        // Started by a keyboard shortcut: the window names no screen and counts for every bar.
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher}, QStringLiteral("HDMI-A-1")));
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher}, QStringLiteral("HDMI-A-2")));
+
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1"),
+                                     QStringLiteral("72 ") + launcher + QStringLiteral("--screen HDMI-A-2")},
+                                    QStringLiteral("HDMI-A-2")));
+        QVERIFY(!utilityRunsOnScreen({}, QStringLiteral("HDMI-A-2")));
+
+        // A bar that could not name its screen closes any instance, as the only bar used to.
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1")}, QString()));
+        QVERIFY(!utilityRunsOnScreen({}, QString()));
+
+        // The bar asks with the arguments of the window it wants; an instance on another screen
+        // gives way to it, one on this screen is closed, one without a screen is closed too.
+        const QString asked = screenNameFromArguments(screenArguments(QStringLiteral("HDMI-A-2")));
+        QVERIFY(!utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-1")}, asked));
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher + QStringLiteral("--screen HDMI-A-2")}, asked));
+        QVERIFY(utilityRunsOnScreen({QStringLiteral("71 ") + launcher}, asked));
     }
 
     void testSettingsBoundValuesReadFromTheFile()

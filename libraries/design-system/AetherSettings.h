@@ -10,7 +10,7 @@
  *
  * Stored in $XDG_CONFIG_HOME/aether/aetherrc (respects QStandardPaths test mode).
  */
-class AetherSettings : public QObject
+class Q_DECL_EXPORT AetherSettings : public QObject
 {
     Q_OBJECT
     QML_ELEMENT

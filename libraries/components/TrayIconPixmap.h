@@ -81,3 +81,44 @@ inline QImage decodeTrayIconPixmap(const QDBusArgument &pixmap)
 
     return trayIconImage(bestWidth, bestHeight, bestBytes);
 }
+
+/**
+ * @brief Extracts the human-readable title from an org.kde.StatusNotifierItem ToolTip property.
+ *
+ * The D-Bus signature is (sa(iiay)ss): iconName, iconPixmap array, title, description.
+ */
+inline QString extractTrayToolTipTitle(const QVariant &prop)
+{
+    if (!prop.canConvert<QDBusArgument>()) {
+        return {};
+    }
+    const QDBusArgument arg = prop.value<QDBusArgument>();
+    if (arg.currentType() != QDBusArgument::StructureType) {
+        return {};
+    }
+    QString iconName;
+    QString title;
+    QString description;
+    arg.beginStructure();
+    arg >> iconName;
+    if (!arg.atEnd()) {
+        arg.beginArray();
+        while (!arg.atEnd()) {
+            int w = 0;
+            int h = 0;
+            QByteArray bytes;
+            arg.beginStructure();
+            arg >> w >> h >> bytes;
+            arg.endStructure();
+        }
+        arg.endArray();
+    }
+    if (!arg.atEnd()) {
+        arg >> title;
+    }
+    if (!arg.atEnd()) {
+        arg >> description;
+    }
+    arg.endStructure();
+    return title.trimmed();
+}

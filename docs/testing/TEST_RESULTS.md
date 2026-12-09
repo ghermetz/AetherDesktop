@@ -125,4 +125,55 @@ La boucle de reprise a été exercée sur une copie du script dont tous les chem
 
 ## 7. Ce que la suite ne couvre pas
 
-Intégration compositeur, D-Bus, interface : aucun test automatisé n'existe à la référence ; seuls les lancements manuels en compositeur isolé (§2, §6) les approchent. Aucun test ne démarre une session depuis un gestionnaire de connexion : hors de la machine Fedora, cela n'a pas été vérifié. `SystemTrayBackend`, `WindowTrackerModel` et `SystemInfoHelper` (≈ 1 500 lignes) n'ont aucun test.
+Intégration compositeur, D-Bus, interface : aucun test automatisé n'existe à la référence ; seuls les lancements manuels en compositeur isolé (§2, §6, §8) les approchent. Aucun test ne démarre une session depuis un gestionnaire de connexion : hors de la machine Fedora, cela n'a pas été vérifié. `SystemTrayBackend`, `WindowTrackerModel` et `SystemInfoHelper` (≈ 1 500 lignes) n'ont aucun test. Le comportement à deux écrans (§8.2) n'est couvert que par un scénario hors `ctest`, où le clic n'est pas simulé : la barre y est un pilote qui appelle le contrôleur.
+
+---
+
+## 8. Vérification du 2026-12-07 (commits `6d5dcfb`, `82adf9e`)
+
+### 8.1 Arbre committé seul
+
+Le correctif a été écrit, compilé et testé dans un clone temporaire de `6d5dcfb`, puis appliqué à l'index et à la copie de travail du dépôt : l'arbre du commit `82adf9e` a le même identifiant que celui qui a été compilé. (La copie de travail contient vingt chemins de travail non commité d'un autre outil ; ils n'ont été ni compilés ni installés.)
+
+| Vérification | Résultat |
+| :--- | :--- |
+| Release (Ninja), arborescence de compilation neuve | **0 avertissement**, 0 erreur |
+| `ctest` | **4/4** ; `tst_shell_controllers` : 12 fonctions, dont les 2 nouvelles |
+| Linter amont C++ (les 6 fichiers modifiés) | 8 constats, tous antérieurs (6 `qBound`, 1 `length()`, 1 URL `http` d'un test) ; **aucun nouveau** |
+
+L'arbre qui servira à l'installation est conservé : `build-audit-screens/src/` (clone propre de `0bd7f6c`, code identique à `82adf9e`), compilé dans son sous-répertoire `build` — l'emplacement que le script d'installation attend par défaut. Compilé et testé de nouveau là : 0 avertissement, 4/4, puis le scénario du §8.2 à 14/14. Les exécutables gardent en dernier repli le chemin de compilation : c'est pourquoi l'installation ne part pas d'un arbre de `/tmp`.
+
+### 8.2 Deux écrans dans un compositeur isolé
+
+**Défaut signalé par l'utilisateur :** le bouton Démarrer de l'écran secondaire ouvrait le menu sur l'écran principal. **Cause :** ni le lanceur, ni le panneau de configuration, ni le sélecteur de disposition ne désignaient leur écran, et une surface layer-shell qui n'en désigne pas va sur l'écran principal.
+
+**Méthode.** KWin 6.8 virtuel à deux sorties (`Virtual-0` et `Virtual-1`, 1920 × 1080 chacune) dans la recette du §4 de `TEST_STRATEGY.md`. Le dock et les utilitaires viennent d'une installation provisoire de l'arbre testé (`cmake --install --prefix <répertoire>`). Un pilote compilé hors dépôt, placé à côté d'eux, joue le rôle d'une barre : il construit le vrai `DockController` sur un écran nommé et appelle le même point d'entrée que `DockWindow.qml`. Le placement est lu dans le compositeur (script KWin), les arguments des processus par `pgrep -a`.
+
+| # | Action | Attendu, et observé |
+| :-: | :--- | :--- |
+| 1 | Bouton Démarrer de l'écran 2 | processus `--screen Virtual-1`, fenêtre sur `Virtual-1` |
+| 2 | Même bouton, menu ouvert | fermé |
+| 3 | Bouton Démarrer de l'écran 1 | processus `--screen Virtual-0`, fenêtre sur `Virtual-0` |
+| 4 | Menu ouvert sur l'écran 1, bouton Démarrer de l'écran 2 | l'ancien est fermé, le menu s'ouvre sur `Virtual-1` |
+| 5 | Lancé sans argument, comme un raccourci clavier | ouvert sur l'écran actif de KWin (`Virtual-1` à ce moment) |
+| 6 | … puis bouton Démarrer de l'écran qui le montre | fermé |
+| 7 | … puis bouton Démarrer de l'autre écran | fermé, comme avant le correctif |
+| 7b | … puis le même bouton une seconde fois | ouvert sur cet écran |
+| 8 | `toggleLauncher()` du dock par D-Bus (`Meta` seule), écran actif `Virtual-0` | processus `--screen Virtual-0`, fenêtre sur `Virtual-0` |
+| 9 | Même appel | fermé |
+| 10 | Panneau de configuration demandé depuis l'écran 2 (page 2) | processus `--page=2 --screen Virtual-1`, fenêtre sur `Virtual-1` |
+| 11 | Même bouton | fermé |
+| 12 | Sélecteur de disposition demandé depuis l'écran 2 | processus `--screen Virtual-1`, fenêtre sur `Virtual-1` |
+| 13 | Même bouton | fermé |
+
+**Résultat : 14/14, cinq passages** : trois depuis le premier arbre de vérification (le dernier sur les sources définitives), deux depuis l'arbre conservé pour l'installation. Deux captures regardées : menu en bas à gauche du deuxième écran, panneau à droite du deuxième écran, rien sur le premier. Avant et après chaque passage : même dock et même KWin dans la session réelle, montage du portail de documents présent, aucun processus ni connecteur de test restant.
+
+**Sonde — arrêt d'un processus.** Un `pkill -f` par motif, lancé juste avant une nouvelle instance du même programme, tue cette instance : 6 fois sur 6. Le signal envoyé au seul identifiant connu la laisse vivre : 6 fois sur 6. D'où l'arrêt par identifiant dans le dock.
+
+**Ce que ce scénario a attrapé avant le commit.** Deux défauts du correctif lui-même, que les tests unitaires ne voyaient pas. La lecture de `--screen` sautait le premier élément de la liste : convention correcte pour une ligne de commande complète, fausse pour les arguments que le dock transmet, si bien que le menu ouvert sur l'autre écran était fermé au lieu d'être déplacé (le panneau, dont un autre argument précède, était épargné) — d'où le test « ce qu'une barre demande se relit ». Et l'arrêt par motif rattrapait la nouvelle instance.
+
+## 9. Bouton Démarrer et menu des icônes de notification (2026-12-09)
+
+Exécuté, `QT_QPA_PLATFORM=offscreen`, `build-audit-resume/` : 4 suites sur 4 réussies, dont 4 cas nouveaux dans `tst_shell_controllers` (basculement avec exécutable factice, course « le lanceur se ferme avant le relâchement », appui consommé une fois, ancrage du menu). Mutation : sans le correctif, deux cas échouent.
+
+**Non exécuté** : le clic réel sur le bouton Démarrer et l'ouverture du menu d'une icône de notification dans un compositeur (pas d'injection d'entrées disponible ici). À vérifier sur la session.

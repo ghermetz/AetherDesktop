@@ -6,4 +6,5 @@ Comment=Install and update Fedora, Flatpak and Snap applications
 Comment[fr]=Installer et mettre à jour des applications Fedora, Flatpak et Snap
 Exec=/usr/local/bin/aether-store
 TryExec=/usr/local/bin/aether-store
+Icon=aether-store
 Categories=PackageManager;System;

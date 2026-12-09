@@ -26,6 +26,7 @@ void GlassBlur::setTargetWindow(QWindow *window)
     if (m_targetWindow) {
         connect(m_targetWindow, &QWindow::widthChanged, this, &GlassBlur::updateBlur);
         connect(m_targetWindow, &QWindow::heightChanged, this, &GlassBlur::updateBlur);
+        connect(m_targetWindow, &QWindow::visibleChanged, this, &GlassBlur::updateBlur);
     }
     Q_EMIT targetWindowChanged();
     updateBlur();

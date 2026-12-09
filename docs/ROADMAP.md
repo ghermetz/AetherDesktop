@@ -99,3 +99,11 @@
 - **Risques :** Conflits de fichiers avec Plasma ou erreurs SELinux.
 - **Tests :** `rpmlint` (0 erreur), `mock -r fedora-45-x86_64`, installation propre sur VM Fedora 45 avec SELinux `Enforcing`.
 - **Critères d'acceptation :** Paquets RPM installables et désinstallables proprement sans affecter Plasma.
+
+---
+
+## Suites de la passe d'audit (2026-12-09)
+- Masquer le dock aussi devant une fenêtre plein écran sans focus : exposer l'état plein écran par écran dans `WindowTrackerModel`.
+- Appels D-Bus restants synchrones : lecture du processus d'un service (`servicePid`), commandes `kscreen-doctor` du centre de contrôle.
+- Vérifier avec des clics réels (injection d'entrée dans le compositeur isolé) : bouton Démarrer, menu de la zone de notification, boutons des paramètres.
+- Remplacer les propriétés de contexte non typées du dock (`initialFullWidth`, …) par des arguments exposés par le contrôleur.

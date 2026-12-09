@@ -59,15 +59,15 @@ int main(int argc, char *argv[])
             layerWindow->setScreen(screen);
             if (startAsPill) {
                 layerWindow->setAnchors(LayerShellQt::Window::AnchorBottom);
-                layerWindow->setMargins(QMargins(0, 0, 0, 10));
-                layerWindow->setExclusiveZone(reserveSpace ? 76 : 0);
+                layerWindow->setMargins(QMargins(0, 0, 0, 6));
+                layerWindow->setExclusiveZone(reserveSpace ? 66 : 0);
             } else {
                 layerWindow->setAnchors(LayerShellQt::Window::Anchors(
                     LayerShellQt::Window::AnchorBottom
                     | LayerShellQt::Window::AnchorLeft
                     | LayerShellQt::Window::AnchorRight));
                 layerWindow->setMargins(QMargins(8, 0, 8, 6));
-                layerWindow->setExclusiveZone(reserveSpace ? 62 : 0);
+                layerWindow->setExclusiveZone(reserveSpace ? 58 : 0);
                 window->setWidth(screen->geometry().width() - 16);
                 window->setHeight(56);
             }

@@ -21,6 +21,7 @@ target_link_libraries(aether-wallpaper PRIVATE
     Qt6::Qml
     LayerShellQt::Interface
     aether_design_system
+    aether_components
 )
 
 install(TARGETS aether-wallpaper RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

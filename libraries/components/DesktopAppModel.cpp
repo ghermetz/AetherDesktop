@@ -1,4 +1,5 @@
 #include "DesktopAppModel.h"
+#include "DesktopEntryLocale.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -167,6 +168,8 @@ DesktopAppEntry DesktopAppModel::parseDesktopFile(const QString &filePath)
     bool noDisplay = false;
     bool hidden = false;
     bool terminal = false;
+    int nameRank = 0;
+    int genericRank = 0;
     QString type;
 
     QTextStream in(&file);
@@ -199,11 +202,13 @@ DesktopAppEntry DesktopAppModel::parseDesktopFile(const QString &filePath)
             terminal = (val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
         } else if (key == QStringLiteral("Name") && entry.name.isEmpty()) {
             entry.name = val;
-        } else if (key == QStringLiteral("Name[fr]")) {
+        } else if (const int rank = desktopEntryLocaleRank(key, QStringLiteral("Name")); rank > nameRank) {
+            nameRank = rank;
             entry.name = val;
         } else if (key == QStringLiteral("GenericName") && entry.genericName.isEmpty()) {
             entry.genericName = val;
-        } else if (key == QStringLiteral("GenericName[fr]")) {
+        } else if (const int rank = desktopEntryLocaleRank(key, QStringLiteral("GenericName")); rank > genericRank) {
+            genericRank = rank;
             entry.genericName = val;
         } else if (key == QStringLiteral("Icon")) {
             entry.iconName = val;
