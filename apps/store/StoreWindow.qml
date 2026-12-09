@@ -160,16 +160,16 @@ Window {
                     spacing: Theme.spacing.sm
                     Layout.leftMargin: Theme.spacing.xs
                     Rectangle {
-                        implicitWidth: 28; implicitHeight: 28; radius: 8
+                        implicitWidth: 28; implicitHeight: 28; radius: Theme.radius.sm
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#38BDF8" }
-                            GradientStop { position: 1.0; color: "#2563EB" }
+                            GradientStop { position: 0.0; color: Theme.colors.accentPrimary }
+                            GradientStop { position: 1.0; color: Theme.colors.accentHover }
                         }
                         Text {
                             anchors.centerIn: parent
                             text: "A"
                             font.family: Theme.typography.familyUi; font.pixelSize: 15; font.weight: Font.Bold
-                            color: "#FFFFFF"
+                            color: Theme.colors.textOnAccent
                         }
                     }
                     Text {
@@ -496,8 +496,8 @@ Window {
                         radius: Theme.radius.lg
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: "#1D4ED8" }
-                            GradientStop { position: 0.55; color: "#4338CA" }
+                            GradientStop { position: 0.0; color: Theme.colors.accentHover }
+                            GradientStop { position: 0.55; color: Theme.colors.accentPrimary }
                             GradientStop { position: 1.0; color: "#7C3AED" }
                         }
 
@@ -517,7 +517,7 @@ Window {
                                 Text {
                                     text: qsTr("Zen Browser & Création")
                                     font.family: Theme.typography.familyUi; font.pixelSize: 26; font.weight: Font.Bold
-                                    color: "#FFFFFF"
+                                    color: Theme.colors.textOnAccent
                                 }
                                 Text {
                                     Layout.fillWidth: true
@@ -545,7 +545,7 @@ Window {
                             AppBadgeIcon {
                                 iconName: "app.zen_browser.zen"
                                 appTitle: "Zen"
-                                accentColor: "#F59E0B"
+                                accentColor: Theme.colors.statusWarning
                                 boxSize: 96
                             }
                         }

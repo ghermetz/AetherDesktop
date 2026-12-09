@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 
 #include "AetherQmlPaths.h"
@@ -13,6 +14,8 @@ int main(int argc, char *argv[])
     // Lets Wayland report a real app_id: KWin and the portals can then associate the window
     // with its .desktop file (icon in switchers, window rules, portal registration).
     app.setDesktopFileName(QStringLiteral("aether-settings"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("aether-settings"),
+                                       QIcon(QStringLiteral(":/aether/icons/settings.svg"))));
     app.setOrganizationName(QStringLiteral("AetherDesktop"));
 
     int initialPage = 0;

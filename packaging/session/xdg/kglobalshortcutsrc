@@ -1,5 +1,7 @@
 [kwin]
 Edit Tiles=Meta+Shift+T,none,Toggle Tiles Editor
+ExposeAll=Meta+Tab,none,Toggle Present Windows (All desktops)
+Overview=Meta+W,Meta+W,Toggle Overview
 Show Desktop=Meta+D,Meta+D,Peek at Desktop
 Switch One Desktop Down=Meta+Ctrl+Down,none,Switch One Desktop Down
 Switch One Desktop Up=Meta+Ctrl+Up,none,Switch One Desktop Up

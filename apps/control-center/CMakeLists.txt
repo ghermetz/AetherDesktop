@@ -19,6 +19,7 @@ target_compile_definitions(aether-settings PRIVATE
 
 target_link_libraries(aether-settings PRIVATE
     Qt6::Core
+    Qt6::DBus
     Qt6::Gui
     Qt6::Quick
     Qt6::Qml

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#bg)"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="14.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5"/>
+  <path d="M19 4 H45 Q60 4 60 19 V28 Q32 34 4 28 V19 Q4 4 19 4 Z" fill="url(#shine)"/>
+  <!-- Shopping bag silhouette -->
+  <path d="M23 24 V20 A9 9 0 0 1 41 20 V24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round"/>
+  <rect x="16" y="24" width="32" height="25" rx="6" fill="#FFFFFF" fill-opacity="0.94"/>
+  <!-- Stylized Aether 'A' monogram inside the bag -->
+  <path d="M26 42 L32 29 L38 42 M28.2 38 H35.8" fill="none" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

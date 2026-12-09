@@ -20,6 +20,8 @@ blurEnabled=true
 contrastEnabled=true
 slideEnabled=true
 kwin4_effect_fadeEnabled=true
+overviewEnabled=true
+windowviewEnabled=true
 
 [Windows]
 ElectricBorderMaximize=true

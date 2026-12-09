@@ -35,7 +35,9 @@ install -m 0644 "${PROJECT_ROOT}/packaging/session/xdg/kcminputrc" /usr/local/sh
 install -m 0644 "${PROJECT_ROOT}/packaging/session/xdg/kxkbrc" /usr/local/share/aether/xdg/kxkbrc
 install -m 0644 "${PROJECT_ROOT}/packaging/session/xdg/kglobalshortcutsrc" /usr/local/share/aether/xdg/kglobalshortcutsrc
 install -m 0644 "${PROJECT_ROOT}/packaging/session/xdg/foot/foot.ini" /usr/local/share/aether/xdg/foot/foot.ini
-install -d /usr/local/share/icons
+install -d /usr/local/share/icons/hicolor/scalable/apps
+install -m 0644 "${PROJECT_ROOT}/assets/icons/aether-store.svg" /usr/local/share/icons/hicolor/scalable/apps/aether-store.svg
+install -m 0644 "${PROJECT_ROOT}/assets/icons/aether-settings.svg" /usr/local/share/icons/hicolor/scalable/apps/aether-settings.svg
 for ctheme in Aether-Glass Aether-Aurora Aether-Minimal Aether-Crystal Aether-DarkGlass; do
     rm -rf "/usr/local/share/icons/${ctheme}"
     cp -a "${PROJECT_ROOT}/assets/cursors/${ctheme}" "/usr/local/share/icons/${ctheme}"
@@ -58,7 +60,11 @@ if command -v restorecon >/dev/null 2>&1; then
     restorecon -Rv /usr/local/bin/aether-* /usr/local/bin/startaether-wayland "${aether_lib_files[@]}" \
         /usr/local/lib/systemd/user/aether-session.target /usr/local/share/aether \
         /usr/local/share/applications/aether-*.desktop /usr/local/share/icons/Aether-* \
+        /usr/local/share/icons/hicolor/scalable/apps/aether-*.svg \
         /usr/share/wayland-sessions/aether.desktop >/dev/null || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f /usr/local/share/icons/hicolor >/dev/null 2>&1 || true
 fi
 
 echo ""

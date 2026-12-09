@@ -78,25 +78,31 @@ Window {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var fr = Qt.locale()
-            settingsWin.timeNow = fr.toString(now, "HH:mm:ss")
-            settingsWin.dateNow = fr.toString(now, "dddd d MMMM yyyy")
+            var loc = Qt.locale()
+            // The session's short time format with the seconds added after the minutes.
+            settingsWin.timeNow = loc.toString(now, loc.timeFormat(Locale.ShortFormat).replace("mm", "mm:ss"))
+            settingsWin.dateNow = loc.toString(now, loc.dateFormat(Locale.LongFormat))
         }
     }
 
     readonly property var allCategories: [
-        { idx: 3,  section: "Connectivité",    icon: "network-wireless-signal-excellent-symbolic", label: "Wi-Fi & Réseau",       keys: "wifi reseau ethernet ip" },
-        { idx: 6,  section: "Connectivité",    icon: "bluetooth-active-symbolic",                  label: "Bluetooth",            keys: "bluetooth audio peripheriques" },
-        { idx: 0,  section: "Personnalisation",icon: "preferences-desktop-theme-symbolic",         label: "Apparence & Verre",    keys: "theme sombre clair verre fond" },
-        { idx: 1,  section: "Personnalisation",icon: "view-grid-symbolic",                         label: "Barre & Dock",         keys: "barre taches dock epingle hauteur" },
-        { idx: 7,  section: "Système",         icon: "audio-volume-high-symbolic",                 label: "Son",                  keys: "son volume audio micro sortie entree" },
-        { idx: 2,  section: "Système",         icon: "video-display-symbolic",                     label: "Écrans & Fenêtres",    keys: "ecran moniteur resolution fenetre snap" },
-        { idx: 8,  section: "Système",         icon: "system-shutdown-symbolic",                   label: "Alimentation & Session", keys: "energie batterie verrouiller session" },
-        { idx: 9,  section: "Système",         icon: "notifications-symbolic",                     label: "Notifications",        keys: "notifications ne pas deranger" },
-        { idx: 4,  section: "Système",         icon: "input-keyboard-symbolic",                    label: "Clavier & Raccourcis", keys: "clavier raccourcis touches" },
-        { idx: 10, section: "Système",         icon: "view-app-grid-symbolic",                     label: "Applications",         keys: "applications logiciels epingler" },
-        { idx: 11, section: "Système",         icon: "preferences-system-time-symbolic",           label: "Date, Heure & Région", keys: "date heure fuseau langue region" },
-        { idx: 5,  section: "Système",         icon: "help-about-symbolic",                        label: "À propos",             keys: "apropos systeme fedora noyau cpu ram" }
+        { idx: 3,  section: "Connectivité",    icon: "network-wireless-signal-excellent-symbolic", label: "Wi-Fi & Réseau",            keys: "wifi reseau ethernet ip" },
+        { idx: 6,  section: "Connectivité",    icon: "bluetooth-active-symbolic",                  label: "Bluetooth",                 keys: "bluetooth audio peripheriques" },
+        { idx: 0,  section: "Personnalisation",icon: "preferences-desktop-theme-symbolic",         label: "Apparence & Verre",         keys: "theme sombre clair verre fond curseur" },
+        { idx: 1,  section: "Personnalisation",icon: "view-grid-symbolic",                         label: "Barre & Dock",              keys: "barre taches dock epingle hauteur" },
+        { idx: 7,  section: "Périphériques",   icon: "audio-volume-high-symbolic",                 label: "Son",                       keys: "son volume audio micro sortie entree" },
+        { idx: 2,  section: "Périphériques",   icon: "video-display-symbolic",                     label: "Écrans & Fenêtres",         keys: "ecran moniteur resolution fenetre snap" },
+        { idx: 12, section: "Périphériques",   icon: "input-mouse-symbolic",                       label: "Souris & Pavé tactile",     keys: "souris pointeur vitesse pave tactile touchpad defilement gaucher" },
+        { idx: 4,  section: "Périphériques",   icon: "input-keyboard-symbolic",                    label: "Clavier & Raccourcis",      keys: "clavier raccourcis touches" },
+        { idx: 10, section: "Applications",    icon: "view-app-grid-symbolic",                     label: "Applications",              keys: "applications logiciels epingler" },
+        { idx: 14, section: "Applications",    icon: "preferences-desktop-default-applications-symbolic", label: "Applications par défaut", keys: "defaut navigateur fichiers editeur xdg" },
+        { idx: 13, section: "Applications",    icon: "system-run-symbolic",                        label: "Démarrage automatique",     keys: "autostart demarrage lancement session" },
+        { idx: 9,  section: "Système",         icon: "notifications-symbolic",                     label: "Notifications",             keys: "notifications ne pas deranger" },
+        { idx: 8,  section: "Système",         icon: "system-shutdown-symbolic",                   label: "Alimentation & Session",    keys: "energie batterie profil performance verrouiller session" },
+        { idx: 16, section: "Système",         icon: "drive-harddisk-symbolic",                    label: "Stockage & Disques",        keys: "stockage disque espace partition volume ssd" },
+        { idx: 15, section: "Système",         icon: "security-high-symbolic",                     label: "Utilisateurs & Sécurité",   keys: "utilisateur compte securite selinux pare-feu firewall" },
+        { idx: 11, section: "Système",         icon: "preferences-system-time-symbolic",           label: "Date, Heure & Région",      keys: "date heure fuseau langue region" },
+        { idx: 5,  section: "Système",         icon: "help-about-symbolic",                        label: "À propos",                  keys: "apropos systeme fedora noyau cpu ram" }
     ]
 
     function filteredCategories() {
@@ -118,6 +124,12 @@ Window {
         if (idx === 3) { sysInfo.refreshNetwork(); trayBackend.refreshNetwork(); trayBackend.scanWifi() }
         if (idx === 6) trayBackend.refreshBluetooth()
         if (idx === 7) trayBackend.refreshAudio()
+        if (idx === 8) sysInfo.refreshPowerProfile()
+        if (idx === 12) sysInfo.refreshInputSettings()
+        if (idx === 13) sysInfo.refreshAutostart()
+        if (idx === 14) sysInfo.refreshDefaultApps()
+        if (idx === 15) sysInfo.refreshSecurityInfo()
+        if (idx === 16) sysInfo.refreshStorage()
     }
 
     GlassBlur {
@@ -1338,6 +1350,50 @@ Window {
 
                 AetherCard {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: ppCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: ppCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.sm
+
+                        Text {
+                            text: qsTr("Profil d'énergie (PowerProfiles / tuned)")
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+                        Text {
+                            text: qsTr("Ajuste l'équilibre entre performances CPU/GPU et consommation électrique.")
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spacing.sm
+                            AetherButton {
+                                Layout.fillWidth: true
+                                text: qsTr("Économie d'énergie")
+                                variant: sysInfo.powerProfile === "power-saver" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                onClicked: sysInfo.setPowerProfile("power-saver")
+                            }
+                            AetherButton {
+                                Layout.fillWidth: true
+                                text: qsTr("Équilibré")
+                                variant: sysInfo.powerProfile === "balanced" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                onClicked: sysInfo.setPowerProfile("balanced")
+                            }
+                            AetherButton {
+                                Layout.fillWidth: true
+                                text: qsTr("Performances")
+                                variant: sysInfo.powerProfile === "performance" ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary
+                                onClicked: sysInfo.setPowerProfile("performance")
+                            }
+                        }
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
                     Layout.preferredHeight: pwrCol.implicitHeight + Theme.spacing.lg * 2
                     ColumnLayout {
                         id: pwrCol
@@ -1585,6 +1641,413 @@ Window {
                     }
                 }
                 Item { Layout.fillHeight: true }
+            }
+
+            // Page 12: Souris & Pavé tactile
+            ColumnLayout {
+                visible: settingsWin.currentPage === 12
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                Text {
+                    text: qsTr("Souris & Pavé tactile")
+                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                    color: Theme.colors.textPrimary
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: inputCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: inputCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.md
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Vitesse du pointeur (%1)").arg(Math.round(ptrSpeedSlider.value * 100) + "%")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                                color: Theme.colors.textPrimary
+                            }
+                            AetherButton {
+                                implicitHeight: 26
+                                text: qsTr("Réinitialiser")
+                                variant: AetherButton.Variant.Ghost
+                                onClicked: sysInfo.applyInputSettings(0.0, false, false, false, true)
+                            }
+                        }
+
+                        Controls.Slider {
+                            id: ptrSpeedSlider
+                            Layout.fillWidth: true
+                            from: -1.0
+                            to: 1.0
+                            stepSize: 0.05
+                            value: sysInfo.pointerSpeed
+                            onMoved: sysInfo.applyInputSettings(value, sysInfo.pointerFlatProfile, sysInfo.naturalScroll, sysInfo.leftHanded, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Profil d'accélération plat (sans accélération — idéal jeu/précision)")
+                            checked: sysInfo.pointerFlatProfile
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, checked, sysInfo.naturalScroll, sysInfo.leftHanded, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Défilement naturel (inversé)")
+                            checked: sysInfo.naturalScroll
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, sysInfo.pointerFlatProfile, checked, sysInfo.leftHanded, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Mode gaucher (inverser les boutons gauche et droit)")
+                            checked: sysInfo.leftHanded
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, sysInfo.pointerFlatProfile, sysInfo.naturalScroll, checked, sysInfo.touchpadTapToClick)
+                        }
+
+                        AetherSwitch {
+                            text: qsTr("Pavé tactile : toucher pour cliquer")
+                            checked: sysInfo.touchpadTapToClick
+                            onToggled: sysInfo.applyInputSettings(sysInfo.pointerSpeed, sysInfo.pointerFlatProfile, sysInfo.naturalScroll, sysInfo.leftHanded, checked)
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // Page 13: Démarrage automatique (Autostart)
+            ColumnLayout {
+                visible: settingsWin.currentPage === 13
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Démarrage automatique")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshAutostart()
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: addAutoRow.implicitHeight + Theme.spacing.md * 2
+                    RowLayout {
+                        id: addAutoRow
+                        anchors.fill: parent
+                        spacing: Theme.spacing.sm
+                        AetherTextField {
+                            id: autostartAddField
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Ajouter par identifiant .desktop (ex. steam, org.kde.konsole)…")
+                        }
+                        AetherButton {
+                            text: qsTr("Ajouter")
+                            variant: AetherButton.Variant.Primary
+                            enabled: autostartAddField.text.trim().length > 0
+                            onClicked: {
+                                if (sysInfo.addAutostartApp(autostartAddField.text.trim())) {
+                                    autostartAddField.text = ""
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    visible: sysInfo.autostartApps.length === 0
+                    text: qsTr("Aucune application configurée dans ~/.config/autostart.")
+                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                    color: Theme.colors.textSecondary
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: Theme.spacing.xs
+                    model: sysInfo.autostartApps
+                    delegate: AetherCard {
+                        id: autoCard
+                        required property var modelData
+                        width: ListView.view.width
+                        height: 60
+                        elevated: true
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: Theme.spacing.sm
+                            Image {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                sourceSize: Qt.size(32, 32)
+                                source: "image://theme/" + autoCard.modelData.icon
+                                fillMode: Image.PreserveAspectFit
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    text: autoCard.modelData.name
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                                    color: Theme.colors.textPrimary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                                Text {
+                                    text: autoCard.modelData.fileName
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            AetherSwitch {
+                                checked: autoCard.modelData.enabled
+                                onToggled: sysInfo.setAutostartEnabled(autoCard.modelData.fileName, checked)
+                            }
+                            AetherButton {
+                                implicitWidth: 28; implicitHeight: 28
+                                text: "✕"
+                                variant: AetherButton.Variant.Ghost
+                                onClicked: sysInfo.removeAutostartApp(autoCard.modelData.fileName)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Page 14: Applications par défaut
+            ColumnLayout {
+                visible: settingsWin.currentPage === 14
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Applications par défaut")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshDefaultApps()
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: defAppsCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: defAppsCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.md
+
+                        Text {
+                            text: qsTr("Navigateur Web actuel : %1").arg(sysInfo.defaultBrowser.length > 0 ? sysInfo.defaultBrowser : qsTr("Non défini"))
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                            color: Theme.colors.textPrimary
+                        }
+                        RowLayout {
+                            spacing: Theme.spacing.xs
+                            AetherButton { text: "Zen Browser"; variant: sysInfo.defaultBrowser.indexOf("zen") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultBrowser("app.zen_browser.zen.desktop") }
+                            AetherButton { text: "Firefox"; variant: sysInfo.defaultBrowser.indexOf("firefox") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultBrowser("org.mozilla.firefox.desktop") }
+                            AetherButton { text: "Chromium"; variant: sysInfo.defaultBrowser.indexOf("chromium") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultBrowser("chromium-browser.desktop") }
+                        }
+
+                        Text {
+                            text: qsTr("Gestionnaire de fichiers actuel : %1").arg(sysInfo.defaultFileManager.length > 0 ? sysInfo.defaultFileManager : qsTr("Non défini"))
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                            color: Theme.colors.textPrimary
+                        }
+                        RowLayout {
+                            spacing: Theme.spacing.xs
+                            AetherButton { text: "PCManFM-Qt"; variant: sysInfo.defaultFileManager.indexOf("pcmanfm") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultFileManager("pcmanfm-qt.desktop") }
+                            AetherButton { text: "Dolphin"; variant: sysInfo.defaultFileManager.indexOf("dolphin") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultFileManager("org.kde.dolphin.desktop") }
+                        }
+
+                        Text {
+                            text: qsTr("Éditeur de texte actuel : %1").arg(sysInfo.defaultTextEditor.length > 0 ? sysInfo.defaultTextEditor : qsTr("Non défini"))
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.Medium
+                            color: Theme.colors.textPrimary
+                        }
+                        RowLayout {
+                            spacing: Theme.spacing.xs
+                            AetherButton { text: "KWrite"; variant: sysInfo.defaultTextEditor.indexOf("kwrite") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultTextEditor("org.kde.kwrite.desktop") }
+                            AetherButton { text: "Kate"; variant: sysInfo.defaultTextEditor.indexOf("kate") !== -1 ? AetherButton.Variant.Primary : AetherButton.Variant.Secondary; onClicked: sysInfo.setDefaultTextEditor("org.kde.kate.desktop") }
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // Page 15: Utilisateurs & Sécurité
+            ColumnLayout {
+                visible: settingsWin.currentPage === 15
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Utilisateurs & Sécurité")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshSecurityInfo()
+                    }
+                }
+
+                AetherCard {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: secCol.implicitHeight + Theme.spacing.lg * 2
+                    elevated: true
+                    ColumnLayout {
+                        id: secCol
+                        anchors.fill: parent
+                        spacing: Theme.spacing.sm
+
+                        Text {
+                            text: qsTr("Compte actif : %1").arg(sysInfo.currentUser)
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                            color: Theme.colors.textPrimary
+                        }
+                        Text {
+                            text: qsTr("Shell utilisateur : %1").arg(sysInfo.userShell)
+                            font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                            color: Theme.colors.textSecondary
+                        }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.colors.borderSubtle }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("SELinux (isolation système Fedora)")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                                color: Theme.colors.textPrimary
+                            }
+                            Text {
+                                text: sysInfo.selinuxStatus
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                color: sysInfo.selinuxStatus === "Enforcing" ? Theme.colors.statusSuccess : Theme.colors.statusWarning
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Pare-feu (firewalld)")
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize
+                                color: Theme.colors.textPrimary
+                            }
+                            Text {
+                                text: sysInfo.firewallStatus
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                color: sysInfo.firewallStatus.indexOf("Actif") === 0 ? Theme.colors.statusSuccess : Theme.colors.statusWarning
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // Page 16: Stockage & Disques
+            ColumnLayout {
+                visible: settingsWin.currentPage === 16
+                anchors.fill: parent
+                anchors.margins: Theme.spacing.xl
+                spacing: Theme.spacing.lg
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("Stockage & Disques")
+                        font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.titleLargeSize; font.weight: Font.DemiBold
+                        color: Theme.colors.textPrimary
+                    }
+                    AetherButton {
+                        text: qsTr("Actualiser")
+                        variant: AetherButton.Variant.Secondary
+                        onClicked: sysInfo.refreshStorage()
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: Theme.spacing.sm
+                    model: sysInfo.storageVolumes
+                    delegate: AetherCard {
+                        id: volCard
+                        required property var modelData
+                        width: ListView.view.width
+                        height: 86
+                        elevated: true
+                        ColumnLayout {
+                            anchors.fill: parent
+                            spacing: Theme.spacing.xs
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: volCard.modelData.name + " (" + volCard.modelData.mountPoint + ")"
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.bodySize; font.weight: Font.DemiBold
+                                    color: Theme.colors.textPrimary
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    text: volCard.modelData.fsType.toUpperCase()
+                                    font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                    color: Theme.colors.textSecondary
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 8
+                                radius: Theme.radius.pill
+                                color: Theme.colors.bgSurface
+                                Rectangle {
+                                    width: parent.width * volCard.modelData.usedRatio
+                                    height: parent.height
+                                    radius: Theme.radius.pill
+                                    color: volCard.modelData.usedRatio > 0.85 ? Theme.colors.statusDanger
+                                         : (volCard.modelData.usedRatio > 0.70 ? Theme.colors.statusWarning : Theme.colors.accentPrimary)
+                                }
+                            }
+                            Text {
+                                text: qsTr("%1 utilisés sur %2 · %3 disponibles")
+                                    .arg(volCard.modelData.usedLabel)
+                                    .arg(volCard.modelData.totalLabel)
+                                    .arg(volCard.modelData.freeLabel)
+                                font.family: Theme.typography.familyUi; font.pixelSize: Theme.typography.captionSize
+                                color: Theme.colors.textSecondary
+                            }
+                        }
+                    }
+                }
             }
         }
     }
